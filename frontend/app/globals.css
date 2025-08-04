@@ -1,0 +1,125 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    @apply border-dark-400;
+  }
+  body {
+    @apply bg-dark-100 text-dark-900 font-sans;
+    font-feature-settings: "rlig" 1, "calt" 1;
+    overflow-x: hidden; /* Prevent horizontal scroll */
+  }
+
+  html {
+    overflow-x: hidden; /* Prevent horizontal scroll */
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply bg-gradient-gold text-dark-100 px-4 sm:px-6 py-2.5 sm:py-3 rounded-lg font-semibold
+           transition-all duration-300 transform hover:scale-105 hover:shadow-lg
+           hover:animate-glow focus:outline-none focus:ring-2 focus:ring-gold-500
+           mobile-tap-highlight touch-hover;
+    min-height: 44px; /* Touch-friendly minimum height */
+  }
+  
+  .btn-secondary {
+    @apply bg-dark-300 text-gold-400 border border-gold-400 px-4 sm:px-6 py-2.5 sm:py-3 rounded-lg font-semibold
+           transition-all duration-300 hover:bg-gold-400 hover:text-dark-100 hover:shadow-lg
+           focus:outline-none focus:ring-2 focus:ring-gold-500
+           mobile-tap-highlight touch-hover;
+    min-height: 44px; /* Touch-friendly minimum height */
+  }
+
+  .btn-danger {
+    @apply bg-red-500 text-white px-6 py-3 rounded-lg font-semibold
+           transition-all duration-300 hover:bg-red-600 hover:shadow-lg
+           focus:outline-none focus:ring-2 focus:ring-red-500;
+  }
+  
+  .card-dark {
+    @apply bg-dark-200 border border-dark-400 rounded-xl p-6 shadow-lg
+           hover:border-gold-500 transition-all duration-300 hover:shadow-xl
+           w-full max-w-full overflow-hidden;
+  }
+  
+  .input-dark {
+    @apply bg-dark-300 border border-dark-400 text-dark-900 rounded-lg px-4 py-3
+           focus:border-gold-500 focus:ring-2 focus:ring-gold-500 focus:outline-none
+           transition-all duration-300 placeholder-dark-600;
+  }
+  
+  .sidebar-item {
+    @apply flex items-center px-4 py-3 text-dark-700 hover:text-gold-400 hover:bg-dark-300
+           transition-all duration-300 rounded-lg cursor-pointer;
+  }
+  
+  .sidebar-item.active {
+    @apply text-gold-400 bg-dark-300 border-r-2 border-gold-500;
+  }
+  
+  .gradient-text {
+    @apply bg-gradient-gold bg-clip-text text-transparent;
+  }
+  
+  .shimmer {
+    background: linear-gradient(90deg, transparent, rgba(251, 191, 36, 0.4), transparent);
+    background-size: 200% 100%;
+    animation: shimmer 3s linear infinite;
+  }
+
+  /* Mobile-specific utilities */
+  .mobile-tap-highlight {
+    -webkit-tap-highlight-color: rgba(251, 191, 36, 0.3);
+  }
+
+  .touch-hover:active {
+    transform: scale(0.98);
+    transition: transform 0.1s ease;
+  }
+
+  .mobile-scroll {
+    -webkit-overflow-scrolling: touch;
+    scroll-behavior: smooth;
+  }
+}
+
+/* Mobile-First Responsive Utilities */
+@media (hover: none) and (pointer: coarse) {
+  .btn-primary,
+  .btn-secondary {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .group:hover .group-hover\:scale-110 {
+    transform: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .animate-glow {
+    animation: none;
+  }
+
+  .animate-pulse {
+    animation-duration: 1.5s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .animate-spin,
+  .animate-pulse,
+  .animate-glow {
+    animation: none;
+  }
+}

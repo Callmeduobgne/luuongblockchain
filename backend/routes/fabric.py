@@ -1,0 +1,276 @@
+from flask import Blueprint, request, jsonify
+from services.auth_service import AuthService
+from services.fabric_service import FabricService
+# from fabric_network.fabric_utils import FabricNetworkUtils  # Temporarily disabled
+import logging
+
+logger = logging.getLogger(__name__)
+
+fabric_bp = Blueprint('fabric', __name__)
+auth_service = AuthService()
+fabric_service = FabricService()
+# fabric_utils = FabricNetworkUtils()  # Temporarily disabled
+
+@fabric_bp.route('/status', methods=['GET'])
+@auth_service.require_auth
+def get_network_status():
+    """GET /api/v1/fabric/status"""
+    try:
+        status = fabric_service.get_network_status()
+        return jsonify(status), 200
+        
+    except Exception as e:
+        return jsonify({"message": str(e)}), 500
+
+@fabric_bp.route('/peers', methods=['GET'])
+@auth_service.require_auth
+def get_peers():
+    """GET /api/v1/fabric/peers"""
+    try:
+        status = fabric_service.get_network_status()
+        peers = status.get("peers", [])
+        
+        return jsonify({
+            "peers": peers,
+            "total": len(peers)
+        }), 200
+        
+    except Exception as e:
+        return jsonify({"message": str(e)}), 500
+
+@fabric_bp.route('/orderers', methods=['GET'])
+@auth_service.require_auth
+def get_orderers():
+    """GET /api/v1/fabric/orderers"""
+    try:
+        status = fabric_service.get_network_status()
+        orderer = status.get("orderer", {})
+        
+        return jsonify({
+            "orderers": [orderer] if orderer else [],
+            "total": 1 if orderer else 0
+        }), 200
+        
+    except Exception as e:
+        return jsonify({"message": str(e)}), 500
+
+@fabric_bp.route('/test', methods=['POST'])
+@auth_service.require_permission('can_manage_users')
+def test_connection():
+    """POST /api/v1/fabric/test"""
+    try:
+        # Check if network is running
+        is_running, message = fabric_utils.check_network_running()
+
+        if not is_running:
+            return jsonify({
+                'success': False,
+                'message': f'Network not running: {message}',
+                'network_status': 'offline'
+            }), 503
+
+        # Test connection to network
+        status = fabric_service.get_network_status()
+
+        # Get crypto materials status
+        crypto_materials, crypto_message = fabric_utils.get_crypto_materials()
+
+        return jsonify({
+            'success': True,
+            'message': 'Connection test successful',
+            'network_status': status,
+            'crypto_status': {
+                'available': crypto_materials is not None,
+                'message': crypto_message
+            },
+            'sdk_status': {
+                'client_initialized': fabric_service.client is not None,
+                'admin_user_setup': fabric_service.admin_user is not None
+            }
+        }), 200
+
+    except Exception as e:
+        logger.error(f"Connection test failed: {e}")
+        return jsonify({
+            "success": False,
+            "message": str(e)
+        }), 500
+
+@fabric_bp.route('/profile', methods=['GET'])
+@auth_service.require_auth
+def get_network_profile():
+    """GET /api/v1/fabric/profile"""
+    try:
+        profile = {
+            "name": "ibn-network",
+            "version": "1.0.0",
+            "description": "IBN Blockchain Network",
+            "organizations": [
+                {
+                    "name": "IbnMSP",
+                    "mspid": "IbnMSP",
+                    "peers": ["peer0.ibn.ictu.edu.vn:7051"],
+                    "ca": "ca.ibn.ictu.edu.vn:7054"
+                },
+                {
+                    "name": "Partner1MSP",
+                    "mspid": "Partner1MSP",
+                    "peers": ["peer0.partner1.example.com:8051"],
+                    "ca": "ca.partner1.example.com:8054"
+                },
+                {
+                    "name": "Partner2MSP",
+                    "mspid": "Partner2MSP",
+                    "peers": ["peer0.partner2.example.com:9051"],
+                    "ca": "ca.partner2.example.com:9054"
+                }
+            ],
+            "orderers": [
+                {
+                    "name": "orderer.ictu.edu.vn",
+                    "url": "grpc://localhost:7050"
+                }
+            ],
+            "channels": [
+                {
+                    "name": "mychannel",
+                    "organizations": ["IbnMSP", "Partner1MSP", "Partner2MSP"]
+                }
+            ]
+        }
+        
+        return jsonify(profile), 200
+        
+    except Exception as e:
+        return jsonify({"message": str(e)}), 500
+
+@fabric_bp.route('/refresh', methods=['POST'])
+@auth_service.require_permission('can_manage_users')
+def refresh_config():
+    """POST /api/v1/fabric/refresh"""
+    try:
+        # Mock refresh operation
+        fabric_service.setup_connection()
+        
+        return jsonify({
+            "success": True,
+            "message": "Fabric configuration refreshed successfully"
+        }), 200
+        
+    except Exception as e:
+        return jsonify({
+            "success": False,
+            "message": str(e)
+        }), 500
+
+@fabric_bp.route('/channels/<channel_name>/info', methods=['GET'])
+@auth_service.require_auth
+def get_channel_info(channel_name):
+    """GET /api/v1/fabric/channels/:name/info"""
+    try:
+        channel_info = fabric_service.get_channel_info(channel_name)
+        return jsonify(channel_info), 200
+        
+    except Exception as e:
+        return jsonify({"message": str(e)}), 500
+
+@fabric_bp.route('/organizations', methods=['GET'])
+@auth_service.require_auth
+def get_organizations():
+    """GET /api/v1/fabric/organizations"""
+    try:
+        organizations = [
+            {
+                "name": "IbnMSP",
+                "mspid": "IbnMSP",
+                "peers": 1,
+                "ca": "ca.ibn.ictu.edu.vn:7054",
+                "status": "active"
+            },
+            {
+                "name": "Partner1MSP",
+                "mspid": "Partner1MSP",
+                "peers": 1,
+                "ca": "ca.partner1.example.com:8054",
+                "status": "active"
+            },
+            {
+                "name": "Partner2MSP",
+                "mspid": "Partner2MSP",
+                "peers": 1,
+                "ca": "ca.partner2.example.com:9054",
+                "status": "active"
+            }
+        ]
+        
+        return jsonify({
+            "organizations": organizations,
+            "total": len(organizations)
+        }), 200
+        
+    except Exception as e:
+        return jsonify({"message": str(e)}), 500
+
+@fabric_bp.route('/ca', methods=['GET'])
+@auth_service.require_auth
+def get_certificate_authorities():
+    """GET /api/v1/fabric/ca"""
+    try:
+        status = fabric_service.get_network_status()
+        ca_list = status.get("ca", [])
+        
+        # Convert single CA to list format if needed
+        if isinstance(ca_list, dict):
+            ca_list = [ca_list]
+        
+        return jsonify({
+            "certificate_authorities": ca_list,
+            "total": len(ca_list)
+        }), 200
+        
+    except Exception as e:
+        return jsonify({"message": str(e)}), 500
+
+@fabric_bp.route('/health', methods=['GET'])
+def fabric_health():
+    """GET /api/v1/fabric/health - Check Fabric network health"""
+    try:
+        # Check network status
+        is_running, network_message = fabric_utils.check_network_running()
+
+        # Get crypto materials
+        crypto_materials, crypto_message = fabric_utils.get_crypto_materials()
+
+        # Get chaincode info
+        chaincodes, chaincode_message = fabric_utils.get_chaincode_info()
+
+        health_status = {
+            'overall_status': 'healthy' if is_running else 'unhealthy',
+            'network': {
+                'running': is_running,
+                'message': network_message
+            },
+            'crypto_materials': {
+                'available': crypto_materials is not None,
+                'message': crypto_message
+            },
+            'chaincodes': {
+                'count': len(chaincodes),
+                'list': chaincodes,
+                'message': chaincode_message
+            },
+            'sdk': {
+                'client_initialized': fabric_service.client is not None,
+                'admin_user_setup': fabric_service.admin_user is not None
+            }
+        }
+
+        status_code = 200 if is_running else 503
+        return jsonify(health_status), status_code
+
+    except Exception as e:
+        logger.error(f"Health check failed: {e}")
+        return jsonify({
+            'overall_status': 'error',
+            'message': str(e)
+        }), 500

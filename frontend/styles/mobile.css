@@ -1,0 +1,230 @@
+/* Mobile-First Responsive Utilities */
+
+/* Touch-friendly interactions */
+@media (hover: none) and (pointer: coarse) {
+  /* Touch devices */
+  .btn-primary,
+  .btn-secondary {
+    min-height: 44px; /* iOS recommended touch target size */
+    min-width: 44px;
+  }
+  
+  .card-dark {
+    /* Reduce hover effects on touch devices */
+    transition: none;
+  }
+  
+  .group:hover .group-hover\:scale-110 {
+    transform: none;
+  }
+}
+
+/* Mobile-specific improvements */
+@media (max-width: 640px) {
+  /* Smaller text on very small screens */
+  .gradient-text {
+    background-size: 200% 200%;
+    animation: gradient-shift 3s ease infinite;
+  }
+  
+  /* Better spacing for mobile */
+  .card-dark {
+    padding: 1rem;
+    margin-bottom: 1rem;
+  }
+  
+  /* Mobile-friendly buttons */
+  .btn-primary,
+  .btn-secondary {
+    padding: 0.75rem 1rem;
+    font-size: 0.875rem;
+    border-radius: 0.5rem;
+  }
+  
+  /* Improved touch targets */
+  button {
+    min-height: 44px;
+  }
+  
+  /* Better readability */
+  .text-dark-600 {
+    color: #9CA3AF; /* Slightly lighter for better contrast on mobile */
+  }
+  
+  /* Reduce animation on mobile for performance */
+  .animate-glow {
+    animation: none;
+  }
+  
+  /* Mobile-specific loading states */
+  .animate-pulse {
+    animation-duration: 1.5s;
+  }
+}
+
+/* Tablet improvements */
+@media (min-width: 641px) and (max-width: 1024px) {
+  .card-dark {
+    padding: 1.5rem;
+  }
+  
+  /* Better grid spacing on tablets */
+  .grid {
+    gap: 1.5rem;
+  }
+}
+
+/* Large screen optimizations */
+@media (min-width: 1025px) {
+  .card-dark {
+    padding: 2rem;
+  }
+  
+  /* Restore full animations on desktop */
+  .animate-glow {
+    animation: glow 2s ease-in-out infinite alternate;
+  }
+  
+  .group:hover .group-hover\:scale-110 {
+    transform: scale(1.1);
+  }
+}
+
+/* Accessibility improvements */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  
+  .animate-spin,
+  .animate-pulse,
+  .animate-glow {
+    animation: none;
+  }
+}
+
+/* High contrast mode support */
+@media (prefers-contrast: high) {
+  .text-dark-600 {
+    color: #E5E7EB;
+  }
+  
+  .text-dark-700 {
+    color: #D1D5DB;
+  }
+  
+  .border-dark-400 {
+    border-color: #6B7280;
+  }
+}
+
+/* Dark mode improvements (if system supports it) */
+@media (prefers-color-scheme: dark) {
+  /* Already handled by our dark theme, but can add specific mobile dark mode tweaks */
+  .card-dark {
+    background-color: rgba(17, 24, 39, 0.95);
+    backdrop-filter: blur(10px);
+  }
+}
+
+/* Print styles */
+@media print {
+  .btn-primary,
+  .btn-secondary {
+    display: none;
+  }
+  
+  .animate-spin,
+  .animate-pulse,
+  .animate-glow {
+    animation: none;
+  }
+  
+  .card-dark {
+    border: 1px solid #374151;
+    background: white;
+    color: black;
+  }
+  
+  .gradient-text {
+    background: none;
+    color: black;
+  }
+}
+
+/* Custom mobile utilities */
+.mobile-scroll {
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+}
+
+.mobile-tap-highlight {
+  -webkit-tap-highlight-color: rgba(251, 191, 36, 0.3);
+}
+
+.mobile-safe-area {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Mobile-specific animations */
+@keyframes mobile-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.mobile-fade-in {
+  animation: mobile-fade-in 0.3s ease-out;
+}
+
+/* Touch-friendly hover states */
+.touch-hover:active {
+  transform: scale(0.98);
+  transition: transform 0.1s ease;
+}
+
+/* Mobile-optimized gradients */
+@media (max-width: 640px) {
+  .bg-gradient-gold {
+    background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%);
+  }
+  
+  .gradient-text {
+    background: linear-gradient(135deg, #F59E0B 0%, #D97706 50%, #F59E0B 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+}
+
+/* Responsive font scaling */
+@media (max-width: 375px) {
+  /* iPhone SE and smaller */
+  html {
+    font-size: 14px;
+  }
+}
+
+@media (min-width: 376px) and (max-width: 414px) {
+  /* Standard mobile phones */
+  html {
+    font-size: 15px;
+  }
+}
+
+@media (min-width: 415px) {
+  /* Larger phones and tablets */
+  html {
+    font-size: 16px;
+  }
+}

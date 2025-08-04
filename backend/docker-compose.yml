@@ -1,0 +1,69 @@
+version: '3.8'
+
+services:
+  # Flask Backend
+  backend:
+    build: .
+    ports:
+      - "5001:5000"
+    environment:
+      - FLASK_ENV=production
+      - MONGODB_URI=${MONGODB_URI}
+      - SECRET_KEY=${SECRET_KEY:-ibn-blockchain-secret-key-2024}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:-jwt-secret-key-ibn-2024}
+      - FABRIC_NETWORK_PATH=/fabric-network
+    depends_on:
+      - mongodb
+    volumes:
+      - ../fabric-ibn-network:/fabric-network:ro
+    networks:
+      - ibn-network
+      - fabric-ibn-network_fabric-network
+    restart: unless-stopped
+
+  # MongoDB Database with Authentication
+  mongodb:
+    image: mongo:6.0
+    ports:
+      - "127.0.0.1:27018:27017"  # Use port 27018 to avoid conflict
+    environment:
+      - MONGO_INITDB_DATABASE=ibn
+      - MONGO_INITDB_ROOT_USERNAME=${MONGO_ROOT_USERNAME:-ibn_admin}
+      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_ROOT_PASSWORD}
+      - ADMIN_TEMP_PASSWORD=${ADMIN_TEMP_PASSWORD}
+    volumes:
+      - mongodb_data:/data/db
+      - ./init-mongo-secure.js:/docker-entrypoint-initdb.d/init-mongo.js:ro
+    networks:
+      - ibn-network
+    restart: unless-stopped
+    command: mongod --auth --bind_ip_all
+
+  # MongoDB Express with Secure Authentication
+  mongo-express:
+    image: mongo-express:latest
+    ports:
+      - "127.0.0.1:8081:8081"  # Bind to localhost only for security
+    environment:
+      - ME_CONFIG_MONGODB_SERVER=mongodb
+      - ME_CONFIG_MONGODB_PORT=27017
+      - ME_CONFIG_MONGODB_ADMINUSERNAME=${MONGO_ROOT_USERNAME:-ibn_admin}
+      - ME_CONFIG_MONGODB_ADMINPASSWORD=${MONGO_ROOT_PASSWORD}
+      - ME_CONFIG_BASICAUTH_USERNAME=${MONGO_EXPRESS_USERNAME:-admin}
+      - ME_CONFIG_BASICAUTH_PASSWORD=${MONGO_EXPRESS_PASSWORD}
+      - ME_CONFIG_MONGODB_ENABLE_ADMIN=true
+      - ME_CONFIG_MONGODB_AUTH_DATABASE=admin
+    depends_on:
+      - mongodb
+    networks:
+      - ibn-network
+    restart: unless-stopped
+
+volumes:
+  mongodb_data:
+
+networks:
+  ibn-network:
+    driver: bridge
+  fabric-ibn-network_fabric-network:
+    external: true
