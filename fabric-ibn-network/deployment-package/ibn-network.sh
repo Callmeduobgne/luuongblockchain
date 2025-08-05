@@ -89,22 +89,22 @@ generate_genesis() {
     print_info "Generating genesis block and channel artifacts..."
     
     # Clean old artifacts
-    rm -rf channel-artifacts-new
-    mkdir -p channel-artifacts-new
+    rm -rf channel-artifacts
+    mkdir -p channel-artifacts
     
     # Set fabric config path
     export FABRIC_CFG_PATH="$SCRIPT_DIR"
     
     # Generate genesis block
-    ../bin/configtxgen -profile ThreeOrgsOrdererGenesis -channelID system-channel -outputBlock ./channel-artifacts-new/genesis.block
+    ../bin/configtxgen -profile IbnOrdererGenesis -channelID system-channel -outputBlock ./channel-artifacts/genesis.block
 
     # Generate channel configuration
-    ../bin/configtxgen -profile ThreeOrgsChannel -outputCreateChannelTx ./channel-artifacts-new/channel.tx -channelID mychannel
+    ../bin/configtxgen -profile IbnChannel -outputCreateChannelTx ./channel-artifacts/channel.tx -channelID mychannel
 
     # Generate anchor peer configs
-    ../bin/configtxgen -profile ThreeOrgsChannel -outputAnchorPeersUpdate ./channel-artifacts-new/IbnMSPanchors.tx -channelID mychannel -asOrg IbnMSP
-    ../bin/configtxgen -profile ThreeOrgsChannel -outputAnchorPeersUpdate ./channel-artifacts-new/Partner1MSPanchors.tx -channelID mychannel -asOrg Partner1MSP
-    ../bin/configtxgen -profile ThreeOrgsChannel -outputAnchorPeersUpdate ./channel-artifacts-new/Partner2MSPanchors.tx -channelID mychannel -asOrg Partner2MSP
+    ../bin/configtxgen -profile IbnChannel -outputAnchorPeersUpdate ./channel-artifacts/IbnMSPanchors.tx -channelID mychannel -asOrg IbnMSP
+    ../bin/configtxgen -profile IbnChannel -outputAnchorPeersUpdate ./channel-artifacts/Partner1MSPanchors.tx -channelID mychannel -asOrg Partner1MSP
+    ../bin/configtxgen -profile IbnChannel -outputAnchorPeersUpdate ./channel-artifacts/Partner2MSPanchors.tx -channelID mychannel -asOrg Partner2MSP
     
     print_success "Genesis block and channel artifacts generated"
 }
@@ -135,19 +135,22 @@ start_network() {
 create_channel() {
     print_info "Creating and joining channel..."
     
-    # Create channel
-    docker exec cli peer channel create -o orderer.ictu.edu.vn:7050 -c mychannel -f ./channel-artifacts/channel.tx --tls --cafile /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/msp/tlscacerts/tlsca.ictu.edu.vn-cert.pem
+    # Set debug logging for policy evaluation
+    export FABRIC_LOGGING_SPEC=DEBUG
+    
+    # Create channel with proper Admin identity
+    docker exec -e FABRIC_LOGGING_SPEC=DEBUG -e CORE_PEER_MSPCONFIGPATH=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/ibn.ictu.edu.vn/users/Admin@ibn.ictu.edu.vn/msp cli peer channel create -o orderer.ictu.edu.vn:7050 -c mychannel -f ./channel-artifacts/channel.tx --outputBlock ./channel-artifacts/mychannel.block --tls --cafile /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/msp/tlscacerts/tlsca.ictu.edu.vn-cert.pem
     
     # Join peers to channel
-    # Ibn peer
-    docker exec cli peer channel join -b mychannel.block
+    # Ibn peer with Admin identity
+    docker exec -e CORE_PEER_MSPCONFIGPATH=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/ibn.ictu.edu.vn/users/Admin@ibn.ictu.edu.vn/msp cli peer channel join -b mychannel.block
     
-    # Partner1 peer
-    docker exec -e CORE_PEER_LOCALMSPID=Partner1MSP -e CORE_PEER_ADDRESS=peer0.partner1.example.com:8051 -e CORE_PEER_MSPCONFIGPATH=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner1.example.com/users/Admin@partner1.example.com/msp -e CORE_PEER_TLS_ROOTCERT_FILE=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner1.example.com/peers/peer0.partner1.example.com/tls/ca.crt cli peer channel join -b mychannel.block
-    
-    # Partner2 peer
-    docker exec -e CORE_PEER_LOCALMSPID=Partner2MSP -e CORE_PEER_ADDRESS=peer0.partner2.example.com:9051 -e CORE_PEER_MSPCONFIGPATH=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner2.example.com/users/Admin@partner2.example.com/msp -e CORE_PEER_TLS_ROOTCERT_FILE=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner2.example.com/peers/peer0.partner2.example.com/tls/ca.crt cli peer channel join -b mychannel.block
-    
+    # Partner1 peer with Admin identity
+    docker exec -e CORE_PEER_LOCALMSPID=Partner1MSP -e CORE_PEER_ADDRESS=peer0.partner1.ibn.ictu:8051 -e CORE_PEER_MSPCONFIGPATH=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner1.ibn.ictu/users/Admin@partner1.ibn.ictu/msp -e CORE_PEER_TLS_ROOTCERT_FILE=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner1.ibn.ictu/peers/peer0.partner1.ibn.ictu/tls/ca.crt cli peer channel join -b mychannel.block
+
+    # Partner2 peer with Admin identity
+    docker exec -e CORE_PEER_LOCALMSPID=Partner2MSP -e CORE_PEER_ADDRESS=peer0.partner2.ibn.ictu:9051 -e CORE_PEER_MSPCONFIGPATH=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner2.ibn.ictu/users/Admin@partner2.ibn.ictu/msp -e CORE_PEER_TLS_ROOTCERT_FILE=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner2.ibn.ictu/peers/peer0.partner2.ibn.ictu/tls/ca.crt cli peer channel join -b mychannel.block
+
     print_success "Channel created and peers joined"
 }
 
@@ -159,26 +162,26 @@ deploy_chaincode() {
     
     # Install on all peers
     docker exec cli peer lifecycle chaincode install ibn-basic.tar.gz
-    
-    docker exec -e CORE_PEER_LOCALMSPID=Partner1MSP -e CORE_PEER_ADDRESS=peer0.partner1.example.com:8051 -e CORE_PEER_MSPCONFIGPATH=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner1.example.com/users/Admin@partner1.example.com/msp -e CORE_PEER_TLS_ROOTCERT_FILE=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner1.example.com/peers/peer0.partner1.example.com/tls/ca.crt cli peer lifecycle chaincode install ibn-basic.tar.gz
-    
-    docker exec -e CORE_PEER_LOCALMSPID=Partner2MSP -e CORE_PEER_ADDRESS=peer0.partner2.example.com:9051 -e CORE_PEER_MSPCONFIGPATH=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner2.example.com/users/Admin@partner2.example.com/msp -e CORE_PEER_TLS_ROOTCERT_FILE=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner2.example.com/peers/peer0.partner2.example.com/tls/ca.crt cli peer lifecycle chaincode install ibn-basic.tar.gz
-    
+
+    docker exec -e CORE_PEER_LOCALMSPID=Partner1MSP -e CORE_PEER_ADDRESS=peer0.partner1.ibn.ictu:8051 -e CORE_PEER_MSPCONFIGPATH=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner1.ibn.ictu/users/Admin@partner1.ibn.ictu/msp -e CORE_PEER_TLS_ROOTCERT_FILE=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner1.ibn.ictu/peers/peer0.partner1.ibn.ictu/tls/ca.crt cli peer lifecycle chaincode install ibn-basic.tar.gz
+
+    docker exec -e CORE_PEER_LOCALMSPID=Partner2MSP -e CORE_PEER_ADDRESS=peer0.partner2.ibn.ictu:9051 -e CORE_PEER_MSPCONFIGPATH=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner2.ibn.ictu/users/Admin@partner2.ibn.ictu/msp -e CORE_PEER_TLS_ROOTCERT_FILE=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner2.ibn.ictu/peers/peer0.partner2.ibn.ictu/tls/ca.crt cli peer lifecycle chaincode install ibn-basic.tar.gz
+
     # Get package ID
     PACKAGE_ID=$(docker exec cli peer lifecycle chaincode queryinstalled | grep "ibn-basic_1.0" | cut -d: -f3 | cut -d, -f1)
     
     # Approve chaincode for all orgs
     docker exec cli peer lifecycle chaincode approveformyorg -o orderer.ictu.edu.vn:7050 --channelID mychannel --name ibn-basic --version 1.0 --package-id $PACKAGE_ID --sequence 1 --tls --cafile /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/msp/tlscacerts/tlsca.ictu.edu.vn-cert.pem
-    
-    docker exec -e CORE_PEER_LOCALMSPID=Partner1MSP -e CORE_PEER_ADDRESS=peer0.partner1.example.com:8051 -e CORE_PEER_MSPCONFIGPATH=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner1.example.com/users/Admin@partner1.example.com/msp -e CORE_PEER_TLS_ROOTCERT_FILE=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner1.example.com/peers/peer0.partner1.example.com/tls/ca.crt cli peer lifecycle chaincode approveformyorg -o orderer.ictu.edu.vn:7050 --channelID mychannel --name ibn-basic --version 1.0 --package-id $PACKAGE_ID --sequence 1 --tls --cafile /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/msp/tlscacerts/tlsca.ictu.edu.vn-cert.pem
-    
-    docker exec -e CORE_PEER_LOCALMSPID=Partner2MSP -e CORE_PEER_ADDRESS=peer0.partner2.example.com:9051 -e CORE_PEER_MSPCONFIGPATH=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner2.example.com/users/Admin@partner2.example.com/msp -e CORE_PEER_TLS_ROOTCERT_FILE=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner2.example.com/peers/peer0.partner2.example.com/tls/ca.crt cli peer lifecycle chaincode approveformyorg -o orderer.ictu.edu.vn:7050 --channelID mychannel --name ibn-basic --version 1.0 --package-id $PACKAGE_ID --sequence 1 --tls --cafile /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/msp/tlscacerts/tlsca.ictu.edu.vn-cert.pem
-    
+
+    docker exec -e CORE_PEER_LOCALMSPID=Partner1MSP -e CORE_PEER_ADDRESS=peer0.partner1.ibn.ictu:8051 -e CORE_PEER_MSPCONFIGPATH=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner1.ibn.ictu/users/Admin@partner1.ibn.ictu/msp -e CORE_PEER_TLS_ROOTCERT_FILE=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner1.ibn.ictu/peers/peer0.partner1.ibn.ictu/tls/ca.crt cli peer lifecycle chaincode approveformyorg -o orderer.ictu.edu.vn:7050 --channelID mychannel --name ibn-basic --version 1.0 --package-id $PACKAGE_ID --sequence 1 --tls --cafile /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/msp/tlscacerts/tlsca.ictu.edu.vn-cert.pem
+
+    docker exec -e CORE_PEER_LOCALMSPID=Partner2MSP -e CORE_PEER_ADDRESS=peer0.partner2.ibn.ictu:9051 -e CORE_PEER_MSPCONFIGPATH=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner2.ibn.ictu/users/Admin@partner2.ibn.ictu/msp -e CORE_PEER_TLS_ROOTCERT_FILE=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner2.ibn.ictu/peers/peer0.partner2.ibn.ictu/tls/ca.crt cli peer lifecycle chaincode approveformyorg -o orderer.ictu.edu.vn:7050 --channelID mychannel --name ibn-basic --version 1.0 --package-id $PACKAGE_ID --sequence 1 --tls --cafile /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/msp/tlscacerts/tlsca.ictu.edu.vn-cert.pem
+
     # Commit chaincode
-    docker exec cli peer lifecycle chaincode commit -o orderer.ictu.edu.vn:7050 --channelID mychannel --name ibn-basic --version 1.0 --sequence 1 --tls --cafile /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/msp/tlscacerts/tlsca.ictu.edu.vn-cert.pem --peerAddresses peer0.ibn.ictu.edu.vn:7051 --tlsRootCertFiles /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/ibn.ictu.edu.vn/peers/peer0.ibn.ictu.edu.vn/tls/ca.crt --peerAddresses peer0.partner1.example.com:8051 --tlsRootCertFiles /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner1.example.com/peers/peer0.partner1.example.com/tls/ca.crt --peerAddresses peer0.partner2.example.com:9051 --tlsRootCertFiles /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner2.example.com/peers/peer0.partner2.example.com/tls/ca.crt
-    
+    docker exec cli peer lifecycle chaincode commit -o orderer.ictu.edu.vn:7050 --channelID mychannel --name ibn-basic --version 1.0 --sequence 1 --tls --cafile /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/msp/tlscacerts/tlsca.ictu.edu.vn-cert.pem --peerAddresses peer0.ibn.ictu.edu.vn:7051 --tlsRootCertFiles /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/ibn.ictu.edu.vn/peers/peer0.ibn.ictu.edu.vn/tls/ca.crt --peerAddresses peer0.partner1.ibn.ictu:8051 --tlsRootCertFiles /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner1.ibn.ictu/peers/peer0.partner1.ibn.ictu/tls/ca.crt --peerAddresses peer0.partner2.ibn.ictu:9051 --tlsRootCertFiles /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner2.ibn.ictu/peers/peer0.partner2.ibn.ictu/tls/ca.crt
+
     # Initialize ledger
-    docker exec cli peer chaincode invoke -o orderer.ictu.edu.vn:7050 --tls --cafile /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/msp/tlscacerts/tlsca.ictu.edu.vn-cert.pem -C mychannel -n ibn-basic --peerAddresses peer0.ibn.ictu.edu.vn:7051 --tlsRootCertFiles /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/ibn.ictu.edu.vn/peers/peer0.ibn.ictu.edu.vn/tls/ca.crt --peerAddresses peer0.partner1.example.com:8051 --tlsRootCertFiles /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner1.example.com/peers/peer0.partner1.example.com/tls/ca.crt --peerAddresses peer0.partner2.example.com:9051 --tlsRootCertFiles /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner2.example.com/peers/peer0.partner2.example.com/tls/ca.crt -c '{"function":"InitLedger","Args":[]}'
+    docker exec cli peer chaincode invoke -o orderer.ictu.edu.vn:7050 --tls --cafile /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/msp/tlscacerts/tlsca.ictu.edu.vn-cert.pem -C mychannel -n ibn-basic --peerAddresses peer0.ibn.ictu.edu.vn:7051 --tlsRootCertFiles /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/ibn.ictu.edu.vn/peers/peer0.ibn.ictu.edu.vn/tls/ca.crt --peerAddresses peer0.partner1.ibn.ictu:8051 --tlsRootCertFiles /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner1.ibn.ictu/peers/peer0.partner1.ibn.ictu/tls/ca.crt --peerAddresses peer0.partner2.ibn.ictu:9051 --tlsRootCertFiles /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner2.ibn.ictu/peers/peer0.partner2.ibn.ictu/tls/ca.crt -c '{"function":"InitLedger","Args":[]}'
     
     print_success "Chaincode deployed and initialized"
 }

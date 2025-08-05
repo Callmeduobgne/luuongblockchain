@@ -20,7 +20,15 @@ def create_app(config_name='development'):
 
     # Initialize extensions
     CORS(app,
-         origins=['http://localhost:3000', 'http://localhost:3001', 'http://localhost:3002', 'http://127.0.0.1:3001'],
+         origins=[
+             'http://localhost:3000',
+             'http://localhost:3001',
+             'http://localhost:3002',
+             'http://127.0.0.1:3001',
+             'http://192.168.1.147:3001',  # Server frontend
+             'http://192.168.1.147:3000',  # Server frontend alternative
+             'http://192.168.1.147:3002'   # Server frontend alternative
+         ],
          allow_headers=['Content-Type', 'Authorization', 'X-Requested-With'],
          methods=['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
          supports_credentials=True)

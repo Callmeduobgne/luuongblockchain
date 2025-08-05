@@ -2,7 +2,7 @@ Organizations:
   - &OrdererOrg
       Name: OrdererOrg
       ID: OrdererMSP
-      MSPDir: ../crypto-config-ca/ordererOrganizations/ictu.edu.vn/msp
+      MSPDir: ../crypto-config-cryptogen/ordererOrganizations/ictu.edu.vn/msp
       Policies:
           Readers:
               Type: Signature
@@ -19,7 +19,7 @@ Organizations:
   - &IbnOrg
       Name: IbnMSP
       ID: IbnMSP
-      MSPDir: ../crypto-config-ca/peerOrganizations/ibn.ictu.edu.vn/msp
+      MSPDir: ../crypto-config-cryptogen/peerOrganizations/ibn.ictu.edu.vn/msp
       Policies:
           Readers:
               Type: Signature
@@ -40,7 +40,7 @@ Organizations:
   - &Partner1Org
       Name: Partner1MSP
       ID: Partner1MSP
-      MSPDir: ../crypto-config-ca/peerOrganizations/partner1.example.com/msp
+      MSPDir: ../crypto-config-cryptogen/peerOrganizations/partner1.ibn.ictu/msp
       Policies:
           Readers:
               Type: Signature
@@ -55,13 +55,13 @@ Organizations:
               Type: Signature
               Rule: "OR('Partner1MSP.peer')"
       AnchorPeers:
-          - Host: peer0.partner1.example.com
+          - Host: peer0.partner1.ibn.ictu
             Port: 8051
 
   - &Partner2Org
       Name: Partner2MSP
       ID: Partner2MSP
-      MSPDir: ../crypto-config/peerOrganizations/partner2.example.com/msp
+      MSPDir: ../crypto-config-cryptogen/peerOrganizations/partner2.ibn.ictu/msp
       Policies:
           Readers:
               Type: Signature
@@ -76,7 +76,7 @@ Organizations:
               Type: Signature
               Rule: "OR('Partner2MSP.peer')"
       AnchorPeers:
-          - Host: peer0.partner2.example.com
+          - Host: peer0.partner2.ibn.ictu
             Port: 9051
 
 Capabilities:
@@ -109,9 +109,15 @@ Application: &ApplicationDefaults
         <<: *ApplicationCapabilities
 
 Orderer: &OrdererDefaults
-    OrdererType: solo
+    OrdererType: etcdraft
     Addresses:
         - orderer.ictu.edu.vn:7050
+    EtcdRaft:
+        Consenters:
+            - Host: orderer.ictu.edu.vn
+              Port: 7050
+              ClientTLSCert: ../crypto-config-cryptogen/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/tls/server.crt
+              ServerTLSCert: ../crypto-config-cryptogen/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/tls/server.crt
     BatchTimeout: 2s
     BatchSize:
         MaxMessageCount: 10

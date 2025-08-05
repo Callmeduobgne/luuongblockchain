@@ -2,7 +2,7 @@ Organizations:
   - &OrdererOrg
       Name: OrdererOrg
       ID: OrdererMSP
-      MSPDir: ./crypto-config-cryptogen/ordererOrganizations/ictu.edu.vn/msp
+      MSPDir: crypto-config-cryptogen/ordererOrganizations/ictu.edu.vn/msp
       Policies:
           Readers:
               Type: Signature
@@ -19,7 +19,7 @@ Organizations:
   - &IbnOrg
       Name: IbnMSP
       ID: IbnMSP
-      MSPDir: ./crypto-config-cryptogen/peerOrganizations/ibn.ictu.edu.vn/msp
+      MSPDir: crypto-config-cryptogen/peerOrganizations/ibn.ictu.edu.vn/msp
       Policies:
           Readers:
               Type: Signature
@@ -40,7 +40,7 @@ Organizations:
   - &Partner1Org
       Name: Partner1MSP
       ID: Partner1MSP
-      MSPDir: ./crypto-config-cryptogen/peerOrganizations/partner1.example.com/msp
+      MSPDir: crypto-config-cryptogen/peerOrganizations/partner1.ibn.ictu/msp
       Policies:
           Readers:
               Type: Signature
@@ -55,13 +55,13 @@ Organizations:
               Type: Signature
               Rule: "OR('Partner1MSP.peer')"
       AnchorPeers:
-          - Host: peer0.partner1.example.com
+          - Host: peer0.partner1.ibn.ictu
             Port: 8051
 
   - &Partner2Org
       Name: Partner2MSP
       ID: Partner2MSP
-      MSPDir: ./crypto-config-cryptogen/peerOrganizations/partner2.example.com/msp
+      MSPDir: crypto-config-cryptogen/peerOrganizations/partner2.ibn.ictu/msp
       Policies:
           Readers:
               Type: Signature
@@ -76,7 +76,7 @@ Organizations:
               Type: Signature
               Rule: "OR('Partner2MSP.peer')"
       AnchorPeers:
-          - Host: peer0.partner2.example.com
+          - Host: peer0.partner2.ibn.ictu
             Port: 9051
 
 Capabilities:
@@ -88,6 +88,18 @@ Capabilities:
         V2_0: true
 
 Application: &ApplicationDefaults
+    ACLs:
+        _lifecycle/CommitChaincodeDefinition: /Channel/Application/Writers
+        _lifecycle/QueryChaincodeDefinition: /Channel/Application/Readers
+        _lifecycle/QueryNamespaceDefinitions: /Channel/Application/Readers
+        cscc/GetConfigBlock: /Channel/Application/Readers
+        cscc/GetConfigTree: /Channel/Application/Readers
+        cscc/SimulateConfigTreeUpdate: /Channel/Application/Writers
+        qscc/GetChainInfo: /Channel/Application/Readers
+        qscc/GetBlockByNumber: /Channel/Application/Readers
+        qscc/GetBlockByHash: /Channel/Application/Readers
+        qscc/GetTransactionByID: /Channel/Application/Readers
+        qscc/GetBlockByTxID: /Channel/Application/Readers
     Organizations:
     Policies:
         Readers:
@@ -97,7 +109,7 @@ Application: &ApplicationDefaults
             Type: ImplicitMeta
             Rule: "ANY Writers"
         Admins:
-            Type: ImplicitMeta
+            Type: ImplicitMeta 
             Rule: "MAJORITY Admins"
         LifecycleEndorsement:
             Type: ImplicitMeta
@@ -109,9 +121,21 @@ Application: &ApplicationDefaults
         <<: *ApplicationCapabilities
 
 Orderer: &OrdererDefaults
-    OrdererType: solo
+    OrdererType: etcdraft
     Addresses:
         - orderer.ictu.edu.vn:7050
+    EtcdRaft:
+        Consenters:
+            - Host: orderer.ictu.edu.vn
+              Port: 7050
+              ClientTLSCert: crypto-config-cryptogen/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/tls/server.crt
+              ServerTLSCert: crypto-config-cryptogen/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/tls/server.crt
+        Options:
+            TickInterval: 500ms
+            ElectionTick: 10
+            HeartbeatTick: 1
+            MaxInflightBlocks: 5
+            SnapshotIntervalSize: 16777216
     BatchTimeout: 2s
     BatchSize:
         MaxMessageCount: 10
@@ -147,7 +171,7 @@ Channel: &ChannelDefaults
         <<: *ChannelCapabilities
 
 Profiles:
-    ThreeOrgsOrdererGenesis:
+    IbnOrdererGenesis:
         <<: *ChannelDefaults
         Orderer:
             <<: *OrdererDefaults
@@ -156,14 +180,18 @@ Profiles:
             Capabilities:
                 <<: *OrdererCapabilities
         Consortiums:
-            SampleConsortium:
+            IbnConsortium:
                 Organizations:
                     - *IbnOrg
                     - *Partner1Org
                     - *Partner2Org
+            TwoOrgConsortium:
+                Organizations:
+                    - *IbnOrg
+                    - *Partner1Org
 
-    ThreeOrgsChannel:
-        Consortium: SampleConsortium
+    IbnChannel:
+        Consortium: IbnConsortium
         <<: *ChannelDefaults
         Application:
             <<: *ApplicationDefaults
@@ -171,5 +199,32 @@ Profiles:
                 - *IbnOrg
                 - *Partner1Org
                 - *Partner2Org
+            Capabilities:
+                <<: *ApplicationCapabilities
+
+    # Genesis block for two organizations only
+    TwoOrgOrdererGenesis:
+        <<: *ChannelDefaults
+        Orderer:
+            <<: *OrdererDefaults
+            Organizations:
+                - *OrdererOrg
+            Capabilities:
+                <<: *OrdererCapabilities
+        Consortiums:
+            TwoOrgConsortium:
+                Organizations:
+                    - *IbnOrg
+                    - *Partner1Org
+
+    # Temporary profile with only working organizations
+    TwoOrgChannel:
+        Consortium: TwoOrgConsortium
+        <<: *ChannelDefaults
+        Application:
+            <<: *ApplicationDefaults
+            Organizations:
+                - *IbnOrg
+                - *Partner1Org
             Capabilities:
                 <<: *ApplicationCapabilities

@@ -91,6 +91,35 @@ export const AuthProvider = ({ children }) => {
     }
   }
 
+  const register = async (userData) => {
+    try {
+      setLoading(true)
+      const response = await authAPI.register(userData)
+
+      if (response.success) {
+        // Save both token and user data
+        localStorage.setItem('authToken', response.token)
+        localStorage.setItem('user', JSON.stringify(response.user))
+
+        // Set user state immediately from registration response
+        setUser(response.user)
+        setIsAuthenticated(true)
+
+        await showSuccess(`Welcome to IBN Network, ${response.user.name}!`)
+        return response
+      }
+
+      throw new Error(response.message || 'Registration failed')
+    } catch (error) {
+      setUser(null)
+      setIsAuthenticated(false)
+      await showError(error.message || 'Registration failed')
+      throw error
+    } finally {
+      setLoading(false)
+    }
+  }
+
   const logout = async () => {
     try {
       await authAPI.logout()
@@ -131,6 +160,7 @@ export const AuthProvider = ({ children }) => {
     loading,
     isAuthenticated,
     login,
+    register,
     logout,
     refreshToken,
     updateUser,

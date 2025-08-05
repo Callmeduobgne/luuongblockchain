@@ -21,9 +21,9 @@ export SKIP_FABRIC_INIT=1
 export SKIP_DB_INDEXES=1
 export QUICK_START=1
 
-# Kill any existing process on port 5002
-echo "🔄 Checking for existing processes on port 5002..."
-lsof -ti:5002 | xargs kill -9 2>/dev/null || true
+# Kill any existing process on port 5003
+echo "🔄 Checking for existing processes on port 5003..."
+lsof -ti:5003 | xargs kill -9 2>/dev/null || true
 
 # Start the backend
 echo "⚡ Starting backend with optimizations..."

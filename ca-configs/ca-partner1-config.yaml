@@ -124,14 +124,14 @@ csr:
      algo: ecdsa
      size: 256
    names:
-      - C: US
-        ST: "California"
-        L: "San Francisco"
-        O: partner1.example.com
+      - C: VN
+        ST: "Thai Nguyen"
+        L: "Thai Nguyen"
+        O: partner1.ibn.ictu
         OU: "Partner1 Department"
    hosts:
      - ca-partner1
-     - ca.partner1.example.com
+     - ca.partner1.ibn.ictu
      - ca.partner1.ictu.edu.vn
      - 100.120.39.103
      - localhost

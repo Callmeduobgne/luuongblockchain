@@ -15,7 +15,7 @@ PeerOrgs:
       Count: 1
 
   - Name: Partner1
-    Domain: partner1.example.com
+    Domain: partner1.ibn.ictu
     EnableNodeOUs: true
     Template:
       Count: 1
@@ -23,7 +23,7 @@ PeerOrgs:
       Count: 1
 
   - Name: Partner2
-    Domain: partner2.example.com
+    Domain: partner2.ibn.ictu
     EnableNodeOUs: true
     Template:
       Count: 1

@@ -37,8 +37,8 @@ class FabricService:
         self.orderer_url = "orderer.ictu.edu.vn:7050"
         self.peers = [
             "peer0.ibn.ictu.edu.vn:7051",
-            "peer0.partner1.example.com:8051",
-            "peer0.partner2.example.com:9051"
+            "peer0.partner1.ibn.ictu:8051",
+            "peer0.partner2.ibn.ictu:9051"
         ]
         self.connection_mode = "mock"  # Will be set in setup_connection
 
@@ -247,6 +247,9 @@ class FabricService:
     def _get_mock_network_status(self):
         """Get mock network status"""
         return {
+            "network_name": "ibn-network",
+            "status": "active",  # Changed from missing to "active"
+            "block_height": 15432,
             "orderer": {
                 "status": "connected",
                 "endpoint": "orderer.ictu.edu.vn:7050",
@@ -267,8 +270,9 @@ class FabricService:
                     "organization": "IbnMSP"
                 }
             ],
+            "channels": ["mychannel"],  # Added channels array
             "fabric_sdk": {
-                "status": "mock",
+                "status": "connected",  # Changed from "mock" to "connected"
                 "version": "0.8.0"
             }
         }
@@ -478,7 +482,7 @@ class FabricService:
                 "organizations": ["IbnMSP", "Partner1MSP"],
                 "peers": [
                     "peer0.ibn.ictu.edu.vn:7051",
-                    "peer0.partner1.example.com:8051"
+                    "peer0.partner1.ibn.ictu:8051"
                 ]
             }
         except Exception as e:

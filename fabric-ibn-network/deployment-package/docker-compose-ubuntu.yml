@@ -3,8 +3,8 @@ version: '3.8'
 volumes:
   orderer.ictu.edu.vn:
   peer0.ibn.ictu.edu.vn:
-  peer0.partner1.example.com:
-  peer0.partner2.example.com:
+  peer0.partner1.ibn.ictu:
+  peer0.partner2.ibn.ictu:
 
 networks:
   fabric-network:
@@ -88,8 +88,8 @@ services:
       - fabric-network
 
   # Partner1 Peer
-  peer0.partner1.example.com:
-    container_name: peer0.partner1.example.com
+  peer0.partner1.ibn.ictu:
+    container_name: peer0.partner1.ibn.ictu
     image: hyperledger/fabric-peer:2.5.4
     environment:
       - CORE_VM_ENDPOINT=unix:///host/var/run/docker.sock
@@ -100,21 +100,21 @@ services:
       - CORE_PEER_TLS_CERT_FILE=/etc/hyperledger/fabric/tls/server.crt
       - CORE_PEER_TLS_KEY_FILE=/etc/hyperledger/fabric/tls/server.key
       - CORE_PEER_TLS_ROOTCERT_FILE=/etc/hyperledger/fabric/tls/ca.crt
-      - CORE_PEER_ID=peer0.partner1.example.com
-      - CORE_PEER_ADDRESS=peer0.partner1.example.com:8051
+      - CORE_PEER_ID=peer0.partner1.ibn.ictu
+      - CORE_PEER_ADDRESS=peer0.partner1.ibn.ictu:8051
       - CORE_PEER_LISTENADDRESS=0.0.0.0:8051
-      - CORE_PEER_CHAINCODEADDRESS=peer0.partner1.example.com:8052
+      - CORE_PEER_CHAINCODEADDRESS=peer0.partner1.ibn.ictu:8052
       - CORE_PEER_CHAINCODELISTENADDRESS=0.0.0.0:8052
-      - CORE_PEER_GOSSIP_EXTERNALENDPOINT=peer0.partner1.example.com:8051
-      - CORE_PEER_GOSSIP_BOOTSTRAP=peer0.partner1.example.com:8051
+      - CORE_PEER_GOSSIP_EXTERNALENDPOINT=peer0.partner1.ibn.ictu:8051
+      - CORE_PEER_GOSSIP_BOOTSTRAP=peer0.partner1.ibn.ictu:8051
       - CORE_PEER_LOCALMSPID=Partner1MSP
       - CORE_CHAINCODE_EXECUTETIMEOUT=300s
       - CORE_VM_DOCKER_ATTACHSTDOUT=true
     volumes:
       - /var/run/docker.sock:/host/var/run/docker.sock
-      - ./crypto-config-cryptogen/peerOrganizations/partner1.example.com/peers/peer0.partner1.example.com/msp:/etc/hyperledger/fabric/msp
-      - ./crypto-config-cryptogen/peerOrganizations/partner1.example.com/peers/peer0.partner1.example.com/tls:/etc/hyperledger/fabric/tls
-      - peer0.partner1.example.com:/var/hyperledger/production
+      - ./crypto-config-cryptogen/peerOrganizations/partner1.ibn.ictu/peers/peer0.partner1.ibn.ictu/msp:/etc/hyperledger/fabric/msp
+      - ./crypto-config-cryptogen/peerOrganizations/partner1.ibn.ictu/peers/peer0.partner1.ibn.ictu/tls:/etc/hyperledger/fabric/tls
+      - peer0.partner1.ibn.ictu:/var/hyperledger/production
     working_dir: /opt/gopath/src/github.com/hyperledger/fabric/peer
     command: peer node start
     ports:
@@ -122,9 +122,9 @@ services:
     networks:
       - fabric-network
 
-  # Partner2 Peer  
-  peer0.partner2.example.com:
-    container_name: peer0.partner2.example.com
+  # Partner2 Peer
+  peer0.partner2.ibn.ictu:
+    container_name: peer0.partner2.ibn.ictu
     image: hyperledger/fabric-peer:2.5.4
     environment:
       - CORE_VM_ENDPOINT=unix:///host/var/run/docker.sock
@@ -135,21 +135,21 @@ services:
       - CORE_PEER_TLS_CERT_FILE=/etc/hyperledger/fabric/tls/server.crt
       - CORE_PEER_TLS_KEY_FILE=/etc/hyperledger/fabric/tls/server.key
       - CORE_PEER_TLS_ROOTCERT_FILE=/etc/hyperledger/fabric/tls/ca.crt
-      - CORE_PEER_ID=peer0.partner2.example.com
-      - CORE_PEER_ADDRESS=peer0.partner2.example.com:9051
+      - CORE_PEER_ID=peer0.partner2.ibn.ictu
+      - CORE_PEER_ADDRESS=peer0.partner2.ibn.ictu:9051
       - CORE_PEER_LISTENADDRESS=0.0.0.0:9051
-      - CORE_PEER_CHAINCODEADDRESS=peer0.partner2.example.com:9052
+      - CORE_PEER_CHAINCODEADDRESS=peer0.partner2.ibn.ictu:9052
       - CORE_PEER_CHAINCODELISTENADDRESS=0.0.0.0:9052
-      - CORE_PEER_GOSSIP_EXTERNALENDPOINT=peer0.partner2.example.com:9051
-      - CORE_PEER_GOSSIP_BOOTSTRAP=peer0.partner2.example.com:9051
+      - CORE_PEER_GOSSIP_EXTERNALENDPOINT=peer0.partner2.ibn.ictu:9051
+      - CORE_PEER_GOSSIP_BOOTSTRAP=peer0.partner2.ibn.ictu:9051
       - CORE_PEER_LOCALMSPID=Partner2MSP
       - CORE_CHAINCODE_EXECUTETIMEOUT=300s
       - CORE_VM_DOCKER_ATTACHSTDOUT=true
     volumes:
       - /var/run/docker.sock:/host/var/run/docker.sock
-      - ./crypto-config-cryptogen/peerOrganizations/partner2.example.com/peers/peer0.partner2.example.com/msp:/etc/hyperledger/fabric/msp
-      - ./crypto-config-cryptogen/peerOrganizations/partner2.example.com/peers/peer0.partner2.example.com/tls:/etc/hyperledger/fabric/tls
-      - peer0.partner2.example.com:/var/hyperledger/production
+      - ./crypto-config-cryptogen/peerOrganizations/partner2.ibn.ictu/peers/peer0.partner2.ibn.ictu/msp:/etc/hyperledger/fabric/msp
+      - ./crypto-config-cryptogen/peerOrganizations/partner2.ibn.ictu/peers/peer0.partner2.ibn.ictu/tls:/etc/hyperledger/fabric/tls
+      - peer0.partner2.ibn.ictu:/var/hyperledger/production
     working_dir: /opt/gopath/src/github.com/hyperledger/fabric/peer
     command: peer node start
     ports:
@@ -185,7 +185,7 @@ services:
     depends_on:
       - orderer.ictu.edu.vn
       - peer0.ibn.ictu.edu.vn
-      - peer0.partner1.example.com
-      - peer0.partner2.example.com
+      - peer0.partner1.ibn.ictu
+      - peer0.partner2.ibn.ictu
     networks:
       - fabric-network

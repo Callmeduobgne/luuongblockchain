@@ -115,14 +115,14 @@ def get_network_profile():
                 {
                     "name": "Partner1MSP",
                     "mspid": "Partner1MSP",
-                    "peers": ["peer0.partner1.example.com:8051"],
-                    "ca": "ca.partner1.example.com:8054"
+                    "peers": ["peer0.partner1.ibn.ictu:8051"],
+                    "ca": "ca.partner1.ibn.ictu:8054"
                 },
                 {
                     "name": "Partner2MSP",
                     "mspid": "Partner2MSP",
-                    "peers": ["peer0.partner2.example.com:9051"],
-                    "ca": "ca.partner2.example.com:9054"
+                    "peers": ["peer0.partner2.ibn.ictu:9051"],
+                    "ca": "ca.partner2.ibn.ictu:9054"
                 }
             ],
             "orderers": [
@@ -191,14 +191,14 @@ def get_organizations():
                 "name": "Partner1MSP",
                 "mspid": "Partner1MSP",
                 "peers": 1,
-                "ca": "ca.partner1.example.com:8054",
+                "ca": "ca.partner1.ibn.ictu:8054",
                 "status": "active"
             },
             {
                 "name": "Partner2MSP",
                 "mspid": "Partner2MSP",
                 "peers": 1,
-                "ca": "ca.partner2.example.com:9054",
+                "ca": "ca.partner2.ibn.ictu:9054",
                 "status": "active"
             }
         ]

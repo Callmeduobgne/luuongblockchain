@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { showSuccess, showError } from '../../utils/toast'
 import { useAuth } from '../../contexts/AuthContext'
+import Link from 'next/link'
 
 export default function LoginPage() {
   const [loginData, setLoginData] = useState({
@@ -190,6 +191,15 @@ export default function LoginPage() {
               )}
             </motion.button>
           </form>
+
+          <div className="mt-6 text-center">
+            <p className="text-dark-600">
+              Don't have an account?{' '}
+              <Link href="/register" className="text-gold-400 hover:text-gold-300 font-medium">
+                Create one here
+              </Link>
+            </p>
+          </div>
         </motion.div>
 
         {/* Demo Accounts */}

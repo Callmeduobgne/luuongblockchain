@@ -252,29 +252,36 @@ export const mockChaincodes = [
 export const mockNetworkStatus = {
   orderer: {
     status: 'connected',
-    endpoint: 'orderer.example.com:7050',
-    type: 'Raft Consensus',
+    endpoint: 'orderer.ictu.edu.vn:7050',
+    type: 'Solo Consensus',
     uptime: '99.9%'
   },
   peers: [
     {
-      id: 'peer0.org1',
+      id: 'peer0.ibn',
       status: 'connected',
-      endpoint: 'peer0.org1.example.com:7051',
+      endpoint: 'peer0.ibn.ictu.edu.vn:7051',
       ledgerHeight: 15432,
-      organization: 'Org1'
+      organization: 'IbnOrg'
     },
     {
-      id: 'peer0.org2',
+      id: 'peer0.partner1',
       status: 'connected',
-      endpoint: 'peer0.org2.example.com:9051',
+      endpoint: 'peer0.partner1.ibn.ictu:8051', 
       ledgerHeight: 15432,
-      organization: 'Org2'
+      organization: 'Partner1'
+    },
+    {
+      id: 'peer0.partner2',
+      status: 'connected',
+      endpoint: 'peer0.partner2.ibn.ictu:9051',
+      ledgerHeight: 15432,
+      organization: 'Partner2'
     }
   ],
   ca: {
     status: 'connected',
-    endpoint: 'ca.org1.example.com:7054',
+    endpoint: 'ca.ibn.ictu.edu.vn:7054',
     activeCertificates: 24
   },
   fabricSDK: {

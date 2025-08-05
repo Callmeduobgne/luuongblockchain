@@ -237,6 +237,24 @@ export const authAPI = {
     }
   },
 
+  register: async (userData) => {
+    try {
+      const response = await apiClient.post('/auth/register', userData)
+      return {
+        success: true,
+        token: response.token,
+        user: response.user,
+        message: response.message
+      }
+    } catch (error) {
+      console.warn('Registration failed:', error.message)
+      return {
+        success: false,
+        message: error.message
+      }
+    }
+  },
+
   logout: async () => {
     try {
       await apiClient.post('/auth/logout')

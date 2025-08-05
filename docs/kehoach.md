@@ -10,13 +10,13 @@
 - **4 CA Services** - Certificate Authorities cho từng organization
   - `ca-ibn.ictu.edu.vn` - CA cho Ibn Organization
   - `ca-orderer.ictu.edu.vn` - CA cho Orderer Organization
-  - `ca.partner1.example.com` - CA cho Partner1 Organization
-  - `ca.partner2.example.com` - CA cho Partner2 Organization
+  - `ca.partner1.ibn.ictu` - CA cho Partner1 Organization
+  - `ca.partner2.ibn.ictu` - CA cho Partner2 Organization
 - **1 Orderer** - `orderer.ictu.edu.vn:7050` (Solo consensus)
 - **3 Peers** - Multi-organization setup
   - `peer0.ibn.ictu.edu.vn:7051` - Ibn Organization
-  - `peer0.partner1.example.com:8051` - Partner1 Organization
-  - `peer0.partner2.example.com:9051` - Partner2 Organization
+  - `peer0.partner1.ibn.ictu:8051` - Partner1 Organization
+  - `peer0.partner2.ibn.ictu:9051` - Partner2 Organization
 - **1 CLI container** - Công cụ quản trị mạng với full functionality
 - **1 Custom Chaincode (ibn-basic)** - Smart contract quản lý assets với 8 functions
 
@@ -42,8 +42,8 @@
 
 - `ca-ibn.ictu.edu.vn:7054` - CA cho Ibn Organization
 - `ca-orderer.ictu.edu.vn:10054` - CA cho Orderer Organization
-- `ca.partner1.example.com:8054` - CA cho Partner1 Organization
-- `ca.partner2.example.com:9054` - CA cho Partner2 Organization
+- `ca.partner1.ibn.ictu:8054` - CA cho Partner1 Organization
+- `ca.partner2.ibn.ictu:9054` - CA cho Partner2 Organization
 
 **Chức năng đã implement:**
 
@@ -76,8 +76,8 @@
 **Triển khai thực tế:**
 
 - `peer0.ibn.ictu.edu.vn:7051` - Ibn Organization peer
-- `peer0.partner1.example.com:8051` - Partner1 Organization peer
-- `peer0.partner2.example.com:9051` - Partner2 Organization peer
+- `peer0.partner1.ibn.ictu:8051` - Partner1 Organization peer
+- `peer0.partner2.ibn.ictu:9051` - Partner2 Organization peer
 
 **Chức năng đã implement:**
 
