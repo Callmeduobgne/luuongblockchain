@@ -1,5 +1,3 @@
-version: '3.8'
-
 volumes:
   orderer.ictu.edu.vn:
   peer0.ibn.ictu.edu.vn:
@@ -37,15 +35,29 @@ services:
     working_dir: /opt/gopath/src/github.com/hyperledger/fabric
     command: orderer
     volumes:
-      - ./channel-artifacts/genesis.block:/var/hyperledger/orderer/orderer.genesis.block
-      - ./crypto-config-cryptogen/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/msp:/var/hyperledger/orderer/msp
-      - ./crypto-config-cryptogen/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/tls/:/var/hyperledger/orderer/tls
-      - orderer.ictu.edu.vn:/var/hyperledger/production/orderer
+      - type: bind
+        source: ./channel-artifacts/genesis.block
+        target: /var/hyperledger/orderer/orderer.genesis.block
+      - type: bind
+        source: ./crypto-config-cryptogen/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/msp
+        target: /var/hyperledger/orderer/msp
+      - type: bind
+        source: ./crypto-config-cryptogen/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/tls/
+        target: /var/hyperledger/orderer/tls
+      - type: volume
+        source: orderer.ictu.edu.vn
+        target: /var/hyperledger/production/orderer
     ports:
-      - 7050:7050
-      - 7053:7053
+      - target: 7050
+        published: 7050
+        protocol: tcp
+        mode: host
+      - target: 7053
+        published: 7053
+        protocol: tcp
+        mode: host
     networks:
-      - fabric-network
+      fabric-network: {}
 
   # Ibn Peer - UBUNTU OPTIMIZED with Docker-in-Docker support
   peer0.ibn.ictu.edu.vn:
@@ -76,16 +88,27 @@ services:
       - CORE_CHAINCODE_LOGGING_SHIM=WARNING
     volumes:
       # CRITICAL: Direct Docker socket mount for Ubuntu - THIS ENABLES CHAINCODE DEPLOYMENT
-      - /var/run/docker.sock:/host/var/run/docker.sock
-      - ./crypto-config-cryptogen/peerOrganizations/ibn.ictu.edu.vn/peers/peer0.ibn.ictu.edu.vn/msp:/etc/hyperledger/fabric/msp
-      - ./crypto-config-cryptogen/peerOrganizations/ibn.ictu.edu.vn/peers/peer0.ibn.ictu.edu.vn/tls:/etc/hyperledger/fabric/tls
-      - peer0.ibn.ictu.edu.vn:/var/hyperledger/production
+      - type: bind
+        source: /var/run/docker.sock
+        target: /host/var/run/docker.sock
+      - type: bind
+        source: ./crypto-config-cryptogen/peerOrganizations/ibn.ictu.edu.vn/peers/peer0.ibn.ictu.edu.vn/msp
+        target: /etc/hyperledger/fabric/msp
+      - type: bind
+        source: ./crypto-config-cryptogen/peerOrganizations/ibn.ictu.edu.vn/peers/peer0.ibn.ictu.edu.vn/tls
+        target: /etc/hyperledger/fabric/tls
+      - type: volume
+        source: peer0.ibn.ictu.edu.vn
+        target: /var/hyperledger/production
     working_dir: /opt/gopath/src/github.com/hyperledger/fabric/peer
     command: peer node start
     ports:
-      - 7051:7051
+      - target: 7051
+        published: 7051
+        protocol: tcp
+        mode: host
     networks:
-      - fabric-network
+      fabric-network: {}
 
   # Partner1 Peer
   peer0.partner1.ibn.ictu:
@@ -111,16 +134,27 @@ services:
       - CORE_CHAINCODE_EXECUTETIMEOUT=300s
       - CORE_VM_DOCKER_ATTACHSTDOUT=true
     volumes:
-      - /var/run/docker.sock:/host/var/run/docker.sock
-      - ./crypto-config-cryptogen/peerOrganizations/partner1.ibn.ictu/peers/peer0.partner1.ibn.ictu/msp:/etc/hyperledger/fabric/msp
-      - ./crypto-config-cryptogen/peerOrganizations/partner1.ibn.ictu/peers/peer0.partner1.ibn.ictu/tls:/etc/hyperledger/fabric/tls
-      - peer0.partner1.ibn.ictu:/var/hyperledger/production
+      - type: bind
+        source: /var/run/docker.sock
+        target: /host/var/run/docker.sock
+      - type: bind
+        source: ./crypto-config-cryptogen/peerOrganizations/partner1.ibn.ictu/peers/peer0.partner1.ibn.ictu/msp
+        target: /etc/hyperledger/fabric/msp
+      - type: bind
+        source: ./crypto-config-cryptogen/peerOrganizations/partner1.ibn.ictu/peers/peer0.partner1.ibn.ictu/tls
+        target: /etc/hyperledger/fabric/tls
+      - type: volume
+        source: peer0.partner1.ibn.ictu
+        target: /var/hyperledger/production
     working_dir: /opt/gopath/src/github.com/hyperledger/fabric/peer
     command: peer node start
     ports:
-      - 8051:8051
+      - target: 8051
+        published: 8051
+        protocol: tcp
+        mode: host
     networks:
-      - fabric-network
+      fabric-network: {}
 
   # Partner2 Peer
   peer0.partner2.ibn.ictu:
@@ -146,16 +180,27 @@ services:
       - CORE_CHAINCODE_EXECUTETIMEOUT=300s
       - CORE_VM_DOCKER_ATTACHSTDOUT=true
     volumes:
-      - /var/run/docker.sock:/host/var/run/docker.sock
-      - ./crypto-config-cryptogen/peerOrganizations/partner2.ibn.ictu/peers/peer0.partner2.ibn.ictu/msp:/etc/hyperledger/fabric/msp
-      - ./crypto-config-cryptogen/peerOrganizations/partner2.ibn.ictu/peers/peer0.partner2.ibn.ictu/tls:/etc/hyperledger/fabric/tls
-      - peer0.partner2.ibn.ictu:/var/hyperledger/production
+      - type: bind
+        source: /var/run/docker.sock
+        target: /host/var/run/docker.sock
+      - type: bind
+        source: ./crypto-config-cryptogen/peerOrganizations/partner2.ibn.ictu/peers/peer0.partner2.ibn.ictu/msp
+        target: /etc/hyperledger/fabric/msp
+      - type: bind
+        source: ./crypto-config-cryptogen/peerOrganizations/partner2.ibn.ictu/peers/peer0.partner2.ibn.ictu/tls
+        target: /etc/hyperledger/fabric/tls
+      - type: volume
+        source: peer0.partner2.ibn.ictu
+        target: /var/hyperledger/production
     working_dir: /opt/gopath/src/github.com/hyperledger/fabric/peer
     command: peer node start
     ports:
-      - 9051:9051
+      - target: 9051
+        published: 9051
+        protocol: tcp
+        mode: host
     networks:
-      - fabric-network
+      fabric-network: {}
 
   # CLI
   cli:
@@ -178,14 +223,22 @@ services:
     working_dir: /opt/gopath/src/github.com/hyperledger/fabric/peer
     command: /bin/bash
     volumes:
-      - /var/run/docker.sock:/host/var/run/docker.sock
-      - ./chaincode/:/opt/gopath/src/github.com/chaincode
-      - ./crypto-config-cryptogen:/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/
-      - ./channel-artifacts:/opt/gopath/src/github.com/hyperledger/fabric/peer/channel-artifacts
+      - type: bind
+        source: /var/run/docker.sock
+        target: /host/var/run/docker.sock
+      - type: bind
+        source: ./chaincode/
+        target: /opt/gopath/src/github.com/chaincode
+      - type: bind
+        source: ./crypto-config-cryptogen
+        target: /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/
+      - type: bind
+        source: ./channel-artifacts
+        target: /opt/gopath/src/github.com/hyperledger/fabric/peer/channel-artifacts
     depends_on:
       - orderer.ictu.edu.vn
       - peer0.ibn.ictu.edu.vn
       - peer0.partner1.ibn.ictu
       - peer0.partner2.ibn.ictu
     networks:
-      - fabric-network
+      fabric-network: {}
