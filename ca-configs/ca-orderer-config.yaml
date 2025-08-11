@@ -3,7 +3,7 @@
 #############################################################################
 
 # Version of config file
-version: 1.5.5
+version: 2.5.0
 
 # Server's listening port
 port: 10054
