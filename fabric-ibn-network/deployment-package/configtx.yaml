@@ -1,13 +1,9 @@
-Capabilities:
-    Channel  - &IbnOrg
-      Name: IbnOrg
-      ID: IbnMSP
-      MSPDir: crypto/peerOrganizations/ibn.ictu.edu.vn/msphannelCapabilities
-        V2_0: true
-    Orderer: &OrdererCapabilities
-        V2_0: true
-    Application: &ApplicationCapabilities
-        V2_0: true
+##############################################
+# IBN Fabric Network ConfigTX (Fixed Header) #
+# NOTE: Removed malformed Capabilities block  #
+##############################################
+
+# Organization definitions
 
 Organizations:
   - &OrdererOrg
@@ -90,6 +86,7 @@ Organizations:
           - Host: peer0.partner2.ibn.ictu
             Port: 9051
 
+# Capabilities (Fabric 2.5.x)
 Capabilities:
     Channel: &ChannelCapabilities
         V2_5: true
