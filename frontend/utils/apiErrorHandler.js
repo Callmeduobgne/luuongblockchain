@@ -115,7 +115,22 @@ export async function apiCall(url, options = {}, retryOptions = {}) {
       
       // Handle different response statuses
       if (response.ok) {
-        const data = await response.json()
+        // Safely parse JSON on success
+        let data
+        const contentType = response.headers.get('content-type') || ''
+        if (response.status === 204) {
+          data = {}
+        } else if (contentType.includes('application/json')) {
+          try {
+            data = await response.json()
+          } catch (e) {
+            console.warn(`⚠️ Failed to parse JSON for ${url}:`, e.message)
+            data = {}
+          }
+        } else {
+          const text = await response.text().catch(() => '')
+          data = text ? { payload: text } : {}
+        }
         
         // Log successful API call
         console.log(`✅ API Success: ${response.status} ${url}`)
@@ -125,12 +140,21 @@ export async function apiCall(url, options = {}, retryOptions = {}) {
         // Handle HTTP errors
         let errorMessage = `HTTP ${response.status}: ${response.statusText}`
         let errorData = null
-        
-        try {
-          errorData = await response.json()
-          errorMessage = errorData.message || errorData.error || errorMessage
-        } catch (e) {
-          // Response is not JSON
+
+        // Safely parse error body if JSON
+        const contentType = response.headers.get('content-type') || ''
+        if (contentType.includes('application/json')) {
+          try {
+            errorData = await response.json()
+            errorMessage = errorData.message || errorData.error || errorMessage
+          } catch (e) {
+            // Ignore parse error
+          }
+        } else {
+          const text = await response.text().catch(() => '')
+          if (text) {
+            errorData = { payload: text }
+          }
         }
         
         const apiError = new APIError(

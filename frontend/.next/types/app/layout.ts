@@ -1,4 +1,4 @@
-// File: /Users/luongxitin/Downloads/ibn1-main-3/frontend/app/layout.js
+// File: /mnt/c/ibn1/frontend/app/layout.js
 import * as entry from '../../../app/layout.js'
 import type { ResolvingMetadata, ResolvingViewport } from 'next/dist/lib/metadata/types/metadata-interface.js'
 

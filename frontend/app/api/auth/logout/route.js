@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { API_BASE_URL } from '../../../../config/api'
 
 export async function POST(request) {
   try {
@@ -6,7 +7,7 @@ export async function POST(request) {
     
     // Call backend API if available
     try {
-      const response = await fetch('http://localhost:5002/api/v1/auth/logout', {
+  const response = await fetch(`${API_BASE_URL}/auth/logout`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

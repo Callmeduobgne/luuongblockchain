@@ -15,6 +15,8 @@ NC='\033[0m' # No Color
 
 # Fabric binaries path (will be detected)
 FABRIC_BIN_PATH=""
+# Channel name must be lowercase per Fabric rules
+CHANNEL_NAME="ibnchannel"
 
 # Helper functions
 print_header() { echo -e "${BLUE}═══════════════════════════════════════${NC}"; echo -e "${BLUE}$1${NC}"; echo -e "${BLUE}═══════════════════════════════════════${NC}"; }
@@ -26,6 +28,23 @@ print_info() { echo -e "${BLUE}ℹ️  $1${NC}"; }
 # Get script directory
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
+
+# Default compose file path (absolute) to avoid CWD issues in all commands
+DOCKER_COMPOSE_FILE="$SCRIPT_DIR/docker-compose.yml"
+
+# Ensure compose variables are set when needed (works for both v1 and v2 compose)
+ensure_compose_vars() {
+    if [ -z "$DOCKER_COMPOSE_CMD" ]; then
+        if command -v "docker compose" &> /dev/null; then
+            DOCKER_COMPOSE_CMD="docker compose"
+        else
+            DOCKER_COMPOSE_CMD="docker-compose"
+        fi
+    fi
+    if [ -z "$DOCKER_COMPOSE_FILE" ]; then
+        DOCKER_COMPOSE_FILE="$SCRIPT_DIR/docker-compose.yml"
+    fi
+}
 
 show_help() {
     print_header "IBN Blockchain Network - Fabric 2.5.9 Deployment"
@@ -229,10 +248,12 @@ start_network() {
     print_info "Starting blockchain network..."
     
     # Stop any existing network
-    $DOCKER_COMPOSE_CMD down &> /dev/null || true
+    ensure_compose_vars
+    $DOCKER_COMPOSE_CMD -f "$DOCKER_COMPOSE_FILE" down &> /dev/null || true
     
     # Start network
-    $DOCKER_COMPOSE_CMD up -d
+    ensure_compose_vars
+    $DOCKER_COMPOSE_CMD -f "$DOCKER_COMPOSE_FILE" up -d
     
     # Wait for containers to be ready
     print_info "Waiting for containers to be ready..."
@@ -262,7 +283,8 @@ check_containers() {
     
     if [ "$all_healthy" = false ]; then
         print_error "Some containers are not running. Check docker compose logs."
-        $DOCKER_COMPOSE_CMD ps
+        ensure_compose_vars
+        $DOCKER_COMPOSE_CMD -f "$DOCKER_COMPOSE_FILE" ps
         exit 1
     fi
     
@@ -288,11 +310,20 @@ check_containers() {
 create_channel() {
     print_info "Creating channel with modern Fabric 2.5.9 approach..."
     
-    # Step 1: Ensure orderer is ready
+    # Step 1: Ensure orderer is ready (check admin API and port)
     print_info "Verifying orderer readiness..."
     local orderer_ready=false
     for i in {1..10}; do
-        if docker exec orderer.ictu.edu.vn peer version >/dev/null 2>&1; then
+        if docker exec fabric-admin osnadmin channel list \
+            -o orderer.ictu.edu.vn:7053 \
+            --ca-file /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto-config/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/msp/tlscacerts/tlsca.ictu.edu.vn-cert.pem \
+            --client-cert /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto-config/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/tls/server.crt \
+            --client-key /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto-config/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/tls/server.key >/dev/null 2>&1; then
+            orderer_ready=true
+            break
+        fi
+        # Fallback: check admin port inside orderer container
+        if docker exec orderer.ictu.edu.vn sh -c "ss -ltn | grep -q ':7053'" >/dev/null 2>&1; then
             orderer_ready=true
             break
         fi
@@ -317,15 +348,15 @@ create_channel() {
 create_channel_with_participation_api() {
     print_info "Creating channel using Channel Participation API (Fabric 2.5.9)..."
     
-    # Generate channel configuration block (not transaction)
-    print_info "Generating channel configuration block..."
+    # Generate channel configuration block (with Orderer section)
+    print_info "Generating channel configuration block (IbnChannelGenesis profile)..."
     if [ -z "$FABRIC_BIN_PATH" ]; then
-        configtxgen -profile IbnChannel -outputBlock ./channel-artifacts/IBNchannel.block -channelID IBNchannel
+        configtxgen -profile IbnChannelGenesis -outputBlock ./channel-artifacts/${CHANNEL_NAME}.block -channelID ${CHANNEL_NAME}
     else
-        $FABRIC_BIN_PATH/configtxgen -profile IbnChannel -outputBlock ./channel-artifacts/IBNchannel.block -channelID IBNchannel
+        $FABRIC_BIN_PATH/configtxgen -profile IbnChannelGenesis -outputBlock ./channel-artifacts/${CHANNEL_NAME}.block -channelID ${CHANNEL_NAME}
     fi
     
-    if [ ! -f "./channel-artifacts/IBNchannel.block" ]; then
+    if [ ! -f "./channel-artifacts/${CHANNEL_NAME}.block" ]; then
         print_error "Failed to generate channel configuration block"
         exit 1
     fi
@@ -336,21 +367,21 @@ create_channel_with_participation_api() {
         
         # Join orderer to channel using osnadmin
         if docker exec fabric-admin osnadmin channel join \
-            --channelID IBNchannel \
-            --config-block /shared/channel-artifacts/IBNchannel.block \
+            --channelID ${CHANNEL_NAME} \
+            --config-block /opt/gopath/src/github.com/hyperledger/fabric/peer/channel-artifacts/${CHANNEL_NAME}.block \
             -o orderer.ictu.edu.vn:7053 \
-            --ca-file /shared/crypto-config/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/msp/tlscacerts/tlsca.ictu.edu.vn-cert.pem \
-            --client-cert /shared/crypto-config/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/tls/server.crt \
-            --client-key /shared/crypto-config/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/tls/server.key; then
+            --ca-file /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto-config/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/msp/tlscacerts/tlsca.ictu.edu.vn-cert.pem \
+            --client-cert /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto-config/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/tls/server.crt \
+            --client-key /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto-config/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/tls/server.key; then
             
             print_success "✅ Orderer joined channel using osnadmin"
             
             # Verify orderer channel membership
             if docker exec fabric-admin osnadmin channel list \
                 -o orderer.ictu.edu.vn:7053 \
-                --ca-file /shared/crypto-config/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/msp/tlscacerts/tlsca.ictu.edu.vn-cert.pem \
-                --client-cert /shared/crypto-config/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/tls/server.crt \
-                --client-key /shared/crypto-config/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/tls/server.key | grep -q IBNchannel; then
+                --ca-file /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto-config/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/msp/tlscacerts/tlsca.ictu.edu.vn-cert.pem \
+                --client-cert /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto-config/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/tls/server.crt \
+                --client-key /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto-config/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/tls/server.key | grep -q ${CHANNEL_NAME}; then
                 print_success "✅ Orderer channel membership verified"
                 return 0
             else
@@ -375,9 +406,9 @@ create_channel_traditional() {
     # Generate channel transaction (needed for traditional method)
     print_info "Generating channel transaction..."
     if [ -z "$FABRIC_BIN_PATH" ]; then
-        configtxgen -profile IbnChannel -outputCreateChannelTx ./channel-artifacts/IBNchannel.tx -channelID IBNchannel
+        configtxgen -profile IbnChannel -outputCreateChannelTx ./channel-artifacts/${CHANNEL_NAME}.tx -channelID ${CHANNEL_NAME}
     else
-        $FABRIC_BIN_PATH/configtxgen -profile IbnChannel -outputCreateChannelTx ./channel-artifacts/IBNchannel.tx -channelID IBNchannel
+        $FABRIC_BIN_PATH/configtxgen -profile IbnChannel -outputCreateChannelTx ./channel-artifacts/${CHANNEL_NAME}.tx -channelID ${CHANNEL_NAME}
     fi
     
     # Create channel using peer command
@@ -389,11 +420,11 @@ create_channel_traditional() {
         -e CORE_PEER_TLS_ROOTCERT_FILE=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/ibn.ictu.edu.vn/peers/peer0.ibn.ictu.edu.vn/tls/ca.crt \
         cli peer channel create \
         -o orderer.ictu.edu.vn:7050 \
-        -c IBNchannel \
-        -f ./channel-artifacts/IBNchannel.tx \
-        --outputBlock ./channel-artifacts/IBNchannel.block \
+        -c ${CHANNEL_NAME} \
+        -f ./channel-artifacts/${CHANNEL_NAME}.tx \
+        --outputBlock ./channel-artifacts/${CHANNEL_NAME}.block \
         --tls \
-        --cafile /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/msp/tlscacerts/tlsca.ictu.edu.vn-cert.pem; then
+            --cafile /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/msp/tlscacerts/tlsca.ictu.edu.vn-cert.pem; then
         
         print_success "✅ Channel created using traditional method"
         
@@ -466,10 +497,10 @@ join_peer_with_verification() {
 }
 
 join_all_peers_verified() {
-    print_info "Joining all peers to channel IBNchannel..."
+    print_info "Joining all peers to channel ${CHANNEL_NAME}..."
     
     # Verify channel block exists
-    if [ ! -f "./channel-artifacts/IBNchannel.block" ]; then
+    if [ ! -f "./channel-artifacts/${CHANNEL_NAME}.block" ]; then
         print_error "Channel block not found. Channel creation may have failed."
         exit 1
     fi
@@ -488,7 +519,7 @@ join_all_peers_verified() {
     for peer_config in "${peer_configs[@]}"; do
         IFS='|' read -r msp_id peer_address msp_path tls_cert peer_name <<< "$peer_config"
         
-        print_info "Joining $peer_name to IBNchannel..."
+        print_info "Joining $peer_name to ${CHANNEL_NAME}..."
         
         # First check if peer is responsive
         if docker exec \
@@ -506,7 +537,7 @@ join_all_peers_verified() {
                 -e CORE_PEER_MSPCONFIGPATH=$msp_path \
                 -e CORE_PEER_TLS_ENABLED=true \
                 -e CORE_PEER_TLS_ROOTCERT_FILE=$tls_cert \
-                cli peer channel join -b ./channel-artifacts/IBNchannel.block; then
+                cli peer channel join -b ./channel-artifacts/${CHANNEL_NAME}.block; then
                 
                 # Wait and verify
                 sleep 3
@@ -518,7 +549,7 @@ join_all_peers_verified() {
                     -e CORE_PEER_MSPCONFIGPATH=$msp_path \
                     -e CORE_PEER_TLS_ENABLED=true \
                     -e CORE_PEER_TLS_ROOTCERT_FILE=$tls_cert \
-                    cli peer channel list 2>/dev/null | grep -q IBNchannel; then
+                    cli peer channel list 2>/dev/null | grep -q ${CHANNEL_NAME}; then
                     
                     print_success "✅ $peer_name successfully joined and verified"
                     ((success_count++))
@@ -548,7 +579,7 @@ join_all_peers_verified() {
             -e CORE_PEER_MSPCONFIGPATH=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/ibn.ictu.edu.vn/users/Admin@ibn.ictu.edu.vn/msp \
             -e CORE_PEER_TLS_ENABLED=true \
             -e CORE_PEER_TLS_ROOTCERT_FILE=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/ibn.ictu.edu.vn/peers/peer0.ibn.ictu.edu.vn/tls/ca.crt \
-            cli peer channel getinfo -c IBNchannel
+            cli peer channel getinfo -c ${CHANNEL_NAME}
         
         return 0
     else

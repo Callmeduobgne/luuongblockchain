@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { API_BASE_URL } from '../../../../config/api'
 
 export async function POST(request) {
   try {
@@ -14,7 +15,7 @@ export async function POST(request) {
 
     // Try to register with backend first
     try {
-      const backendResponse = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5003'}/api/v1/auth/register`, {
+      const backendResponse = await fetch(`${API_BASE_URL}/auth/register`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'

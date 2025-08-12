@@ -1,26 +1,29 @@
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, current_app
 from services.auth_service import AuthService
 from services.activity_service import log_user_login, log_user_logout
-from flask_jwt_extended import jwt_required
+from flask_jwt_extended import jwt_required, create_access_token, create_refresh_token, get_jwt_identity
+from utils.limiter import limiter as limiter_instance
 from models.user import User
+from utils.password_validator import PasswordValidator
 
 auth_bp = Blueprint('auth', __name__)
 auth_service = AuthService()
 user_model = User()
 
 @auth_bp.route('/login', methods=['POST'])
+@limiter_instance.limit("10/minute")
 def login():
     """POST /api/v1/auth/login"""
     try:
         data = request.get_json()
-        
+
         # Validate input
         if not data or not data.get('email') or not data.get('password'):
             return jsonify({
                 "success": False,
                 "message": "Email and password are required"
             }), 400
-        
+
         # Authenticate user
         result = auth_service.authenticate(data['email'], data['password'])
 
@@ -28,12 +31,15 @@ def login():
         user_ip = request.environ.get('HTTP_X_FORWARDED_FOR', request.environ.get('REMOTE_ADDR'))
         log_user_login(data['email'], user_ip)
 
+        # Issue refresh token
+        refresh_token = create_refresh_token(identity=result['user']['id'])
         return jsonify({
             "success": True,
             "token": result['token'],
+            "refresh_token": refresh_token,
             "user": result['user']
         }), 200
-        
+
     except Exception as e:
         return jsonify({
             "success": False,
@@ -63,23 +69,28 @@ def register():
                 "message": "Invalid email format"
             }), 400
 
-        # Validate password strength
+        # Validate password using centralized PasswordValidator
         password = data['password']
-        if len(password) < 8:
-            return jsonify({
-                "success": False,
-                "message": "Password must be at least 8 characters long"
-            }), 400
-
-        # Check password complexity
-        if not (any(c.isupper() for c in password) and
-                any(c.islower() for c in password) and
-                any(c.isdigit() for c in password) and
-                any(c in '!@#$%^&*()_+-=[]{}|;:,.<>?' for c in password)):
-            return jsonify({
-                "success": False,
-                "message": "Password must contain uppercase, lowercase, numbers, and special characters"
-            }), 400
+        strict = bool(current_app.config.get('REQUIRE_STRONG_PASSWORDS', False))
+        min_len = int(current_app.config.get('PASSWORD_MIN_LENGTH', 8))
+        validator = PasswordValidator(min_length=min_len)
+        if strict:
+            is_valid, errors = validator.validate_password(password)
+            if not is_valid:
+                return jsonify({
+                    "success": False,
+                    "message": "Password validation failed",
+                    "errors": errors,
+                    "min_length": min_len
+                }), 400
+        else:
+            # Dev mode: enforce only minimum length using the same source of truth
+            if len(password) < min_len:
+                return jsonify({
+                    "success": False,
+                    "message": f"Password must be at least {min_len} characters long",
+                    "min_length": min_len
+                }), 400
 
         # Prepare user data
         user_data = {
@@ -142,23 +153,13 @@ def logout():
     return jsonify({"success": True}), 200
 
 @auth_bp.route('/refresh', methods=['POST'])
-@jwt_required()
+@jwt_required(refresh=True)
 def refresh_token():
-    """POST /api/v1/auth/refresh"""
+    """POST /api/v1/auth/refresh (use refresh token)"""
     try:
-        current_user = auth_service.get_current_user()
-        if not current_user:
-            return jsonify({"message": "User not found"}), 404
-        
-        # Create new access token
-        from flask_jwt_extended import create_access_token
-        new_token = create_access_token(identity=current_user["id"])
-        
-        return jsonify({
-            "success": True,
-            "token": new_token
-        }), 200
-        
+        user_id = get_jwt_identity()
+        new_token = create_access_token(identity=user_id)
+        return jsonify({"success": True, "token": new_token}), 200
     except Exception as e:
         return jsonify({"message": str(e)}), 500
 

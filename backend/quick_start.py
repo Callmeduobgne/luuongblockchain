@@ -31,25 +31,24 @@ def quick_start():
     try:
         # Import and start app
         from app import create_app
-        
         app = create_app('development')
-        
+
         startup_time = time.time() - start_time
         print(f"✅ Backend started in {startup_time:.2f}s")
-        print(f"🌐 Running on http://localhost:5002")
-        print(f"📊 Health check: http://localhost:5002/api/v1/health")
+        print("🌐 Running on http://localhost:5001")
+        print("📊 Health check: http://localhost:5001/health")
         print("🔄 Auto-reload enabled for development")
-        
+
         # Start with optimized settings
         app.run(
             host='0.0.0.0',
-            port=5002,
+            port=5001,
             debug=True,
             use_reloader=True,
             use_debugger=True,
             threaded=True
         )
-        
+
     except Exception as e:
         print(f"❌ Failed to start backend: {e}")
         sys.exit(1)

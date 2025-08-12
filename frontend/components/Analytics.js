@@ -35,6 +35,7 @@ import {
   CheckCircle
 } from 'lucide-react'
 import { apiCall } from '../utils/apiErrorHandler'
+import { API_BASE_URL } from '../config/api'
 import { downloadJSON } from '../utils/downloadHelper'
 
 const COLORS = ['#F59E0B', '#3B82F6', '#10B981', '#EF4444', '#8B5CF6', '#F97316']
@@ -60,10 +61,10 @@ export default function Analytics() {
     try {
       console.log('📡 Making API calls...')
       const [userStats, activityStats, systemPerformance, summary] = await Promise.all([
-        apiCall('http://localhost:5003/api/v1/analytics/user-stats'),
-        apiCall(`http://localhost:5003/api/v1/analytics/activity-stats?days=${dateRange}`),
-        apiCall('http://localhost:5003/api/v1/analytics/system-performance'),
-        apiCall('http://localhost:5003/api/v1/analytics/dashboard-summary')
+        apiCall(`${API_BASE_URL}/analytics/user-stats`),
+        apiCall(`${API_BASE_URL}/analytics/activity-stats?days=${dateRange}`),
+        apiCall(`${API_BASE_URL}/analytics/system-performance`),
+        apiCall(`${API_BASE_URL}/analytics/dashboard-summary`)
       ])
 
       console.log('📊 API responses:', { userStats, activityStats, systemPerformance, summary })
@@ -138,7 +139,7 @@ export default function Analytics() {
 
   const exportData = async (format = 'json') => {
     try {
-      const response = await apiCall('http://localhost:5003/api/v1/analytics/export', {
+  const response = await apiCall(`${API_BASE_URL}/analytics/export`, {
         type: format,
         date_range: parseInt(dateRange),
         sections: ['users', 'activities', 'performance']

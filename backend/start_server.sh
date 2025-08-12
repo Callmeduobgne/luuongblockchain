@@ -43,7 +43,7 @@ fi
 # Export environment variables
 export FLASK_ENV=development
 export FLASK_DEBUG=True
-export PORT=5003
+export PORT=5001
 export QUICK_START=1
 
 # Start the server

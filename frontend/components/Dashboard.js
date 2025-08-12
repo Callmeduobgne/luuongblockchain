@@ -59,7 +59,13 @@ export default function Dashboard() {
   })
   
   // Recent activity data  
-  const [recentActivity, setRecentActivity] = useState([])
+  const [recentActivity, setRecentActivity] = useState([
+    { type: 'chaincode_deploy', user: 'Admin', message: 'Deployed asset-transfer v1.2', time: '2 min ago', status: 'success' },
+    { type: 'user_login', user: 'Developer1', message: 'Logged into system', time: '5 min ago', status: 'info' },
+    { type: 'channel_create', user: 'Leader1', message: 'Created supply-chain channel', time: '10 min ago', status: 'success' },
+    { type: 'transaction', user: 'System', message: 'Processed 1,247 transactions', time: '15 min ago', status: 'info' },
+    { type: 'error', user: 'System', message: 'Network latency spike detected', time: '20 min ago', status: 'warning' }
+  ])
 
   // Network metrics data
   const [networkMetrics, setNetworkMetrics] = useState({
@@ -858,28 +864,35 @@ export default function Dashboard() {
           <h3 className="text-lg sm:text-xl font-bold gradient-text mb-4 sm:mb-6">Recent Activity</h3>
 
           <div className="space-y-2 sm:space-y-3">
-            {recentActivity.map((activity, index) => (
-              <div key={index} className="flex items-start sm:items-center space-x-3 p-3 bg-dark-300 rounded-lg">
-                <div className="flex-shrink-0 mt-0.5 sm:mt-0">
-                  {getActivityIcon(activity.type)}
+            {recentActivity && recentActivity.length > 0 ? (
+              recentActivity.map((activity, index) => (
+                <div key={index} className="flex items-start sm:items-center space-x-3 p-3 bg-dark-300 rounded-lg">
+                  <div className="flex-shrink-0 mt-0.5 sm:mt-0">
+                    {getActivityIcon(activity.type)}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-white leading-tight">
+                      {activity.message}
+                    </p>
+                    <p className="text-xs text-dark-600 mt-1">
+                      <span className="font-medium">{activity.user}</span>
+                      <span className="hidden sm:inline"> • </span>
+                      <span className="block sm:inline text-dark-700">{activity.time}</span>
+                    </p>
+                  </div>
+                  <div className={`w-2 h-2 rounded-full flex-shrink-0 mt-2 sm:mt-0 ${
+                    activity.status === 'success' ? 'bg-green-400' :
+                    activity.status === 'warning' ? 'bg-yellow-400' :
+                    activity.status === 'error' ? 'bg-red-400' : 'bg-blue-400'
+                  }`}></div>
                 </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-white leading-tight">
-                    {activity.message}
-                  </p>
-                  <p className="text-xs text-dark-600 mt-1">
-                    <span className="font-medium">{activity.user}</span>
-                    <span className="hidden sm:inline"> • </span>
-                    <span className="block sm:inline text-dark-700">{activity.time}</span>
-                  </p>
-                </div>
-                <div className={`w-2 h-2 rounded-full flex-shrink-0 mt-2 sm:mt-0 ${
-                  activity.status === 'success' ? 'bg-green-400' :
-                  activity.status === 'warning' ? 'bg-yellow-400' :
-                  activity.status === 'error' ? 'bg-red-400' : 'bg-blue-400'
-                }`}></div>
+              ))
+            ) : (
+              <div className="text-center py-8 text-dark-600">
+                <Activity className="w-8 h-8 mx-auto mb-3 opacity-50" />
+                <p>No recent activity</p>
               </div>
-            ))}
+            )}
           </div>
         </motion.div>
       </div>

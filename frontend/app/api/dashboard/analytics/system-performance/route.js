@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server'
+import { API_BASE_URL } from '../../../../../config/api'
 
 export async function GET(request) {
   try {
     // Get authorization header from request
     const authHeader = request.headers.get('authorization')
     
-    // Call backend API
-    const response = await fetch('http://localhost:5003/api/v1/dashboard/analytics/system-performance', {
+  // Call backend API
+  const response = await fetch(`${API_BASE_URL}/dashboard/analytics/system-performance`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',

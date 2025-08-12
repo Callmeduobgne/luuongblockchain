@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server'
+import { API_BASE_URL } from '../../../../config/api'
 
 export async function GET(request) {
   try {
     // Get authorization header from request
     const authHeader = request.headers.get('authorization')
     
-    // Call backend Fabric API
-    const response = await fetch('http://localhost:5003/api/v1/fabric/status', {
+  // Call backend Fabric API
+  const response = await fetch(`${API_BASE_URL}/fabric/status`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
@@ -67,7 +68,7 @@ export async function POST(request) {
     const authHeader = request.headers.get('authorization')
     
     // Call backend to refresh network status
-    const response = await fetch('http://localhost:5003/api/v1/fabric/status', {
+  const response = await fetch(`${API_BASE_URL}/fabric/status`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',

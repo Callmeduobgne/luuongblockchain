@@ -1,8 +1,12 @@
 import os
 import secrets
 from dotenv import load_dotenv
+from pathlib import Path
 
+# Load default .env then override with .env.local (if present) BEFORE reading envs
 load_dotenv()
+if Path('.env.local').exists():
+    load_dotenv('.env.local', override=True)
 
 class Config:
     # Security Configuration - No default fallbacks for production

@@ -34,10 +34,10 @@ def setup_environment():
         default_config = """# Local development configuration
 FLASK_ENV=development
 FLASK_DEBUG=True
-PORT=5003
-MONGODB_URI=mongodb://localhost:27017/ibn_blockchain
+PORT=5001
+MONGODB_URI=mongodb://localhost:27017/ibn
 JWT_SECRET_KEY=your-secret-key-change-in-production
-QUICK_START=1
+QUICK_START=0
 SKIP_DB_INDEXES=0
 """
         env_local_path.write_text(default_config)
@@ -62,14 +62,14 @@ def start_server():
     try:
         from app import create_app
         app = create_app()
-        port = int(os.getenv('PORT', 5003))
+    port = int(os.getenv('PORT', 5001))  # Default to 5001 for dev
         
-        print(f"\n✅ Server starting on http://localhost:{port}")
-        print(f"✅ API endpoints available at http://localhost:{port}/api/v1/")
-        print(f"✅ Health check at http://localhost:{port}/health")
-        print("\nPress CTRL+C to stop the server\n")
+    print(f"\n✅ Server starting on http://localhost:{port}")
+    print(f"✅ API endpoints available at http://localhost:{port}/api/v1/")
+    print(f"✅ Health check at http://localhost:{port}/health")
+    print("\nPress CTRL+C to stop the server\n")
         
-        app.run(debug=True, host='0.0.0.0', port=port, use_reloader=True)
+    app.run(debug=True, host='0.0.0.0', port=port, use_reloader=True)
         
     except Exception as e:
         print(f"\n❌ Failed to start server: {e}")

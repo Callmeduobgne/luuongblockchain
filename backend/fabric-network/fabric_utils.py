@@ -11,9 +11,11 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 class FabricNetworkUtils:
-    def __init__(self, network_path="../fabric-ibn-network"):
-        self.network_path = network_path
-        self.crypto_path = f"{network_path}/deployment-package/crypto-config-cryptogen"
+    def __init__(self, network_path=None):
+        # Prefer environment variable set by Docker or host; fallback to repo-relative path
+        env_network = os.getenv('FABRIC_NETWORK_PATH')
+        self.network_path = env_network or (network_path or "../fabric-ibn-network")
+        self.crypto_path = f"{self.network_path}/deployment-package/crypto-config-cryptogen"
         
     def check_network_running(self):
         """Check if Fabric network is running"""
@@ -79,7 +81,7 @@ class FabricNetworkUtils:
     def get_channel_config(self, channel_name="mychannel"):
         """Get channel configuration"""
         try:
-            config_path = f"{self.network_path}/deployment-package/channel-artifacts-new"
+            config_path = f"{self.network_path}/deployment-package/channel-artifacts"
             
             if not os.path.exists(config_path):
                 return None, "Channel artifacts not found"

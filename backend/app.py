@@ -1,16 +1,12 @@
 import os
-from dotenv import load_dotenv
 from flask import Flask, jsonify
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
+from utils.limiter import limiter as limiter_instance
 from config import config
 from config.database import Database
-
-# Load environment variables
-# Load .env first, then override with .env.local for development
-load_dotenv('.env')  # Load production config first
-if os.path.exists('.env.local'):
-    load_dotenv('.env.local', override=True)  # Override with local config
 
 def create_app(config_name='development'):
     app = Flask(__name__)
@@ -19,20 +15,27 @@ def create_app(config_name='development'):
     app.config.from_object(config[config_name])
 
     # Initialize extensions
+    # Configure CORS origins via env (comma-separated), fallback to common localhost ports
+    cors_origins_env = os.getenv('CORS_ORIGINS', '')
+    if cors_origins_env:
+        origins = [o.strip() for o in cors_origins_env.split(',') if o.strip()]
+    else:
+        origins = [
+            'http://localhost:3000',
+            'http://localhost:3001',
+            'http://localhost:3002',
+            'http://127.0.0.1:3000',
+            'http://127.0.0.1:3001',
+            'http://127.0.0.1:3002'
+        ]
     CORS(app,
-         origins=[
-             'http://localhost:3000',
-             'http://localhost:3001',
-             'http://localhost:3002',
-             'http://127.0.0.1:3001',
-             'http://192.168.1.147:3001',  # Server frontend
-             'http://192.168.1.147:3000',  # Server frontend alternative
-             'http://192.168.1.147:3002'   # Server frontend alternative
-         ],
+         origins=origins,
          allow_headers=['Content-Type', 'Authorization', 'X-Requested-With'],
          methods=['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
          supports_credentials=True)
     jwt = JWTManager(app)
+    # Rate Limiter (basic, per IP)
+    limiter_instance.init_app(app)
 
     # Quick start mode optimizations
     quick_start = os.getenv('QUICK_START', '0') == '1'
@@ -43,15 +46,8 @@ def create_app(config_name='development'):
     with app.app_context():
         Database.initialize()
 
-        # Create indexes for better performance (skip in quick start)
-        if not quick_start and not os.getenv('SKIP_DB_INDEXES'):
-            try:
-                Database.create_indexes()
-                print("Database indexes created successfully")
-            except Exception as e:
-                print(f"Error creating indexes: {e}")
-        elif quick_start:
-            print("⚡ Skipping database indexes creation for faster startup")
+        if quick_start:
+            print("⚡ Quick start: index creation handled in Database.initialize or skipped by config")
 
     # Import blueprints after database initialization
     from routes.auth import auth_bp
@@ -108,6 +104,14 @@ def create_app(config_name='development'):
     @app.errorhandler(500)
     def internal_error(error):
         return jsonify({"message": "Internal server error"}), 500
+
+    # Apply security headers from config
+    @app.after_request
+    def apply_security_headers(response):
+        headers = app.config.get('SECURITY_HEADERS', {})
+        for k, v in headers.items():
+            response.headers[k] = v
+        return response
     
     @jwt.expired_token_loader
     def expired_token_callback(jwt_header, jwt_payload):
@@ -125,5 +129,5 @@ def create_app(config_name='development'):
 
 if __name__ == '__main__':
     app = create_app()
-    port = int(os.getenv('PORT', 5003))  # Use port 5003 as default
+    port = int(os.getenv('PORT', 5001))  # Default to 5001
     app.run(debug=True, host='0.0.0.0', port=port)

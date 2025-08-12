@@ -25,6 +25,7 @@ Flask-based backend API for IBN Blockchain Network management system.
 ### Local Development
 
 1. **Clone and setup**:
+
 ```bash
 cd backend
 python -m venv venv
@@ -33,36 +34,42 @@ pip install -r requirements.txt
 ```
 
 2. **Start MongoDB**:
+
 ```bash
 docker run -d --name mongodb -p 27017:27017 mongo:6.0
 ```
 
 3. **Configure environment**:
+
 ```bash
 cp .env.example .env
 # Edit .env with your settings
 ```
 
 4. **Run the application**:
+
 ```bash
 python app.py
 ```
 
-The API will be available at `http://localhost:5000`
+The API will be available at `http://localhost:5001`
 
 ### Docker Deployment
 
 1. **Start all services**:
+
 ```bash
-docker-compose up -d
+docker compose up -d
 ```
 
 2. **Check status**:
+
 ```bash
 docker-compose ps
 ```
 
 3. **View logs**:
+
 ```bash
 docker-compose logs -f backend
 ```
@@ -70,6 +77,7 @@ docker-compose logs -f backend
 ## API Endpoints
 
 ### Authentication
+
 - `POST /api/v1/auth/login` - User login
 - `GET /api/v1/auth/me` - Get current user
 - `POST /api/v1/auth/logout` - User logout
@@ -77,6 +85,7 @@ docker-compose logs -f backend
 - `POST /api/v1/auth/change-password` - Change password
 
 ### User Management
+
 - `GET /api/v1/users` - List users
 - `POST /api/v1/users` - Create user
 - `GET /api/v1/users/:id` - Get user details
@@ -84,6 +93,7 @@ docker-compose logs -f backend
 - `DELETE /api/v1/users/:id` - Delete user
 
 ### Project Management
+
 - `GET /api/v1/projects` - List projects
 - `POST /api/v1/projects` - Create project
 - `GET /api/v1/projects/:id` - Get project details
@@ -93,6 +103,7 @@ docker-compose logs -f backend
 - `DELETE /api/v1/projects/:id/members/:userId` - Remove member
 
 ### Channel Management
+
 - `GET /api/v1/channels` - List channels
 - `POST /api/v1/channels` - Create channel
 - `GET /api/v1/channels/:id` - Get channel details
@@ -103,6 +114,7 @@ docker-compose logs -f backend
 - `POST /api/v1/channels/:id/sync` - Sync with blockchain
 
 ### Chaincode Management
+
 - `GET /api/v1/chaincodes` - List chaincodes
 - `POST /api/v1/chaincodes` - Deploy chaincode
 - `GET /api/v1/chaincodes/:id` - Get chaincode details
@@ -113,6 +125,7 @@ docker-compose logs -f backend
 - `GET /api/v1/chaincodes/:id/history` - Invocation history
 
 ### Fabric Network
+
 - `GET /api/v1/fabric/status` - Network status
 - `GET /api/v1/fabric/peers` - Peer status
 - `GET /api/v1/fabric/orderers` - Orderer status
@@ -120,6 +133,7 @@ docker-compose logs -f backend
 - `GET /api/v1/fabric/profile` - Network profile
 
 ### Analytics
+
 - `GET /api/v1/analytics/dashboard` - Dashboard statistics
 - `GET /api/v1/analytics/metrics` - Network metrics
 - `GET /api/v1/analytics/activities` - Recent activities
@@ -128,16 +142,19 @@ docker-compose logs -f backend
 
 ## Default Credentials
 
-- **Email**: admin@ibn.com
+- **Email**: <admin@ibn.com>
 - **Password**: admin123
 
 ## Environment Variables
 
+See `.env.example` for all variables. Minimal dev:
+
 ```env
-SECRET_KEY=ibn-blockchain-secret-key-2024
-JWT_SECRET_KEY=jwt-secret-key-ibn-2024
+SECRET_KEY=change-me
+JWT_SECRET_KEY=change-me
 MONGODB_URI=mongodb://localhost:27017/ibn
 FLASK_ENV=development
+PORT=5001
 FABRIC_NETWORK_PATH=../fabric-ibn-network
 ```
 
@@ -159,16 +176,16 @@ backend/
 
 ```bash
 # Health check
-curl http://localhost:5000/health
+curl http://localhost:5001/health
 
 # Login
-curl -X POST http://localhost:5000/api/v1/auth/login \
+curl -X POST http://localhost:5001/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email": "admin@ibn.com", "password": "admin123"}'
 
 # Get users (with token)
 curl -H "Authorization: Bearer YOUR_TOKEN" \
-  http://localhost:5000/api/v1/users
+  http://localhost:5001/api/v1/users
 ```
 
 ## Development

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { API_BASE_URL } from '../../../../config/api'
 
 export async function POST(request) {
   try {
@@ -124,7 +125,7 @@ export async function GET(request) {
     const authHeader = request.headers.get('authorization')
     
     // Call backend API
-    const response = await fetch(`http://localhost:5002/api/v1/chaincodes/deployment/${deploymentId}`, {
+  const response = await fetch(`${API_BASE_URL}/chaincodes/deployment/${deploymentId}`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',

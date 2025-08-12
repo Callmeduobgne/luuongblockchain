@@ -306,7 +306,27 @@ export async function cachedApiCall(url, options = {}, cacheOptions = {}) {
       throw new Error(`HTTP ${response.status}: ${response.statusText}`)
     }
 
-    const data = await response.json()
+    // Safely parse JSON; handle empty or non-JSON responses gracefully
+    let data
+    const contentType = response.headers.get('content-type') || ''
+    if (response.status === 204) {
+      data = {}
+    } else if (contentType.includes('application/json')) {
+      try {
+        data = await response.json()
+      } catch (e) {
+        console.warn(`⚠️ Failed to parse JSON for ${url}:`, e.message)
+        data = {}
+      }
+    } else {
+      const text = await response.text().catch(() => '')
+      if (!text) {
+        data = {}
+      } else {
+        console.warn(`⚠️ Non-JSON response for ${url}, returning text payload`)
+        data = { payload: text }
+      }
+    }
     
     // Cache the response
     apiCache.set(key, data, ttl)

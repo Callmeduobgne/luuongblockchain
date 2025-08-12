@@ -1,7 +1,10 @@
 from bson import ObjectId
-from werkzeug.security import generate_password_hash, check_password_hash
+from werkzeug.security import check_password_hash
+import bcrypt
 from datetime import datetime, timedelta
 from config.database import Database
+from utils.password_validator import PasswordValidator
+import os
 
 class User:
     def __init__(self):
@@ -15,6 +18,15 @@ class User:
             for field in required_fields:
                 if field not in user_data:
                     return {'success': False, 'message': f'Missing required field: {field}'}
+
+            # Validate password via centralized validator (toggle by env)
+            require_strong = os.getenv('REQUIRE_STRONG_PASSWORDS', 'false').lower() == 'true'
+            min_len = int(os.getenv('PASSWORD_MIN_LENGTH', 8 if not require_strong else 12))
+            validator = PasswordValidator(min_length=min_len)
+            if require_strong:
+                is_valid, errors = validator.validate_password(user_data['password'])
+                if not is_valid:
+                    return {'success': False, 'message': 'Password validation failed: ' + '; '.join(errors)}
 
             if self.collection is None:
                 # Mock mode - return success without database
@@ -32,11 +44,14 @@ class User:
             if self.collection is not None and self.collection.find_one({'email': user_data['email']}):
                 return {'success': False, 'message': 'User with this email already exists'}
 
+            # Always hash with bcrypt for new users
+            hashed = bcrypt.hashpw(user_data["password"].encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+
             user = {
                 "email": user_data["email"],
                 "name": user_data["name"],
                 "role": user_data["role"],  # admin, developer, leader
-                "password_hash": generate_password_hash(user_data["password"]),
+                "password_hash": hashed,
                 "avatar": self._generate_avatar(user_data["name"]),
                 "status": "Active",
                 "fabric_identity": {
@@ -96,13 +111,15 @@ class User:
         if self.collection is None:
             # Mock mode - return admin user with password hash for testing
             if email == "admin@ibn.com":
+                # bcrypt hash for 'admin123' (generate dynamically to avoid missing import)
+                mock_hash = bcrypt.hashpw("admin123".encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
                 return {
                     "id": "mock_admin_id",
                     "email": "admin@ibn.com",
                     "name": "Admin User",
                     "role": "admin",
                     "status": "Active",
-                    "password_hash": generate_password_hash("admin123"),  # Default password
+                    "password_hash": mock_hash,  # Default password
                     "avatar": "AU",
                     "permissions": {
                         "user_management": True,
@@ -210,7 +227,7 @@ class User:
         
         # Hash password if provided
         if "password" in update_data:
-            update_data["password_hash"] = generate_password_hash(update_data["password"])
+            update_data["password_hash"] = bcrypt.hashpw(update_data["password"].encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
             del update_data["password"]
         
         try:
@@ -238,7 +255,16 @@ class User:
         try:
             if "password_hash" not in user:
                 raise KeyError("password_hash field not found in user object")
-            return check_password_hash(user["password_hash"], password)
+            stored_hash = user["password_hash"]
+            # Support bcrypt hashes from seed data (start with $2a/$2b/$2y)
+            if isinstance(stored_hash, str) and stored_hash.startswith(("$2a$", "$2b$", "$2y$")):
+                try:
+                    return bcrypt.checkpw(password.encode("utf-8"), stored_hash.encode("utf-8"))
+                except Exception:
+                    # Fallback to Werkzeug in case format is unexpected
+                    return check_password_hash(stored_hash, password)
+            # Default: Werkzeug (pbkdf2:sha256) hashes
+            return check_password_hash(stored_hash, password)
         except Exception as e:
             print(f"Password verification error: {str(e)}")
             print(f"User object keys: {list(user.keys()) if user else 'None'}")

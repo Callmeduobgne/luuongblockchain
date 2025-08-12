@@ -9,7 +9,7 @@ Organizations:
   - &OrdererOrg
       Name: OrdererOrg
       ID: OrdererMSP
-      MSPDir: crypto/ordererOrganizations/ictu.edu.vn/msp
+      MSPDir: crypto-config/ordererOrganizations/ictu.edu.vn/msp
       Policies:
           Readers:
               Type: Signature
@@ -20,13 +20,11 @@ Organizations:
           Admins:
               Type: Signature
               Rule: "OR('OrdererMSP.admin')"
-      OrdererEndpoints:
-          - orderer.ictu.edu.vn:7050
 
   - &IbnOrg
       Name: IbnMSP
       ID: IbnMSP
-      MSPDir: crypto/peerOrganizations/ibn.ictu.edu.vn/msp
+      MSPDir: crypto-config/peerOrganizations/ibn.ictu.edu.vn/msp
       Policies:
           Readers:
               Type: Signature
@@ -47,7 +45,7 @@ Organizations:
   - &Partner1Org
       Name: Partner1MSP
       ID: Partner1MSP
-      MSPDir: crypto/peerOrganizations/partner1.ibn.ictu/msp
+      MSPDir: crypto-config/peerOrganizations/partner1.ibn.ictu/msp
       Policies:
           Readers:
               Type: Signature
@@ -68,7 +66,7 @@ Organizations:
   - &Partner2Org
       Name: Partner2MSP
       ID: Partner2MSP
-      MSPDir: crypto/peerOrganizations/partner2.ibn.ictu/msp
+      MSPDir: crypto-config/peerOrganizations/partner2.ibn.ictu/msp
       Policies:
           Readers:
               Type: Signature
@@ -89,11 +87,11 @@ Organizations:
 # Capabilities (Fabric 2.5.x)
 Capabilities:
     Channel: &ChannelCapabilities
-        V2_5: true
+        V2_0: true
     Orderer: &OrdererCapabilities
-        V2_5: true
+        V2_0: true
     Application: &ApplicationCapabilities
-        V2_5: true
+        V2_0: true
 
 Application: &ApplicationDefaults
     ACLs:
@@ -136,8 +134,8 @@ Orderer: &OrdererDefaults
         Consenters:
             - Host: orderer.ictu.edu.vn
               Port: 7050
-              ClientTLSCert: crypto/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/tls/server.crt
-              ServerTLSCert: crypto/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/tls/server.crt
+              ClientTLSCert: crypto-config/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/tls/server.crt
+              ServerTLSCert: crypto-config/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/tls/server.crt
         Options:
             TickInterval: 500ms
             ElectionTick: 10

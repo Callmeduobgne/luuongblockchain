@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server'
+import { API_BASE_URL } from '../../../../config/api'
 
 export async function GET(request) {
   try {
     // Get authorization header from request
     const authHeader = request.headers.get('authorization')
     
-    // Call backend API
-    const response = await fetch('http://localhost:5002/api/v1/dashboard/stats', {
+  // Call backend using centralized API base URL
+  const response = await fetch(`${API_BASE_URL}/dashboard/stats`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',

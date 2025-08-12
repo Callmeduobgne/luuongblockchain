@@ -8,13 +8,13 @@ const getApiBaseUrl = () => {
   // Check if we're in a browser environment
   if (typeof window === 'undefined') {
     // Server-side rendering
-    return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5003/api/v1'
+    return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api/v1'
   }
   
   // Client-side
   // In development, use localhost
   if (process.env.NODE_ENV === 'development') {
-    return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5003/api/v1'
+    return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api/v1'
   }
   
   // In production, use the same origin or configured URL
@@ -31,7 +31,7 @@ export const API_ENDPOINTS = {
     register: '/auth/register',
     logout: '/auth/logout',
     refresh: '/auth/refresh',
-    profile: '/auth/profile'
+  profile: '/auth/me'
   },
   
   // Dashboard endpoints
@@ -40,9 +40,10 @@ export const API_ENDPOINTS = {
     health: '/dashboard/system/health',
     metrics: '/dashboard/network/metrics',
     recent: '/dashboard/activity/recent',
-    userStats: '/dashboard/user-stats',
-    activityStats: '/dashboard/analytics/user-activity',
-    systemPerformance: '/dashboard/analytics/system-performance'
+  // Use Analytics API versions (public and consistent shape)
+  userStats: '/analytics/user-stats',
+  activityStats: '/analytics/activity-stats',
+  systemPerformance: '/analytics/system-performance'
   },
   
   // Projects endpoints

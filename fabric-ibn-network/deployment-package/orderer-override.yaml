@@ -1,4 +1,6 @@
 General:
+  ListenAddress: 0.0.0.0
+  ListenPort: 7050
   BootstrapMethod: none
   LocalMSPID: OrdererMSP
   LocalMSPDir: /var/hyperledger/orderer/msp
@@ -22,6 +24,6 @@ Admin:
     Enabled: true
     Certificate: /var/hyperledger/orderer/tls/server.crt
     PrivateKey: /var/hyperledger/orderer/tls/server.key
-    ClientAuthRequired: false
+    ClientAuthRequired: true
     ClientRootCAs:
       - /var/hyperledger/orderer/tls/ca.crt

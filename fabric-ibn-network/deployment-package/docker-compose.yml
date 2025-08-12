@@ -6,6 +6,7 @@ volumes:
 
 networks:
   fabric-network:
+    name: fabric-ibn-network_fabric-network
     driver: bridge
 
 services:
@@ -22,10 +23,12 @@ services:
       - ORDERER_ADMIN_TLS_ENABLED=true
       - ORDERER_ADMIN_TLS_CERTIFICATE=/var/hyperledger/orderer/tls/server.crt
       - ORDERER_ADMIN_TLS_PRIVATEKEY=/var/hyperledger/orderer/tls/server.key
-      - ORDERER_ADMIN_TLS_CLIENTAUTHREQUIRED=false
+      - ORDERER_ADMIN_TLS_CLIENTAUTHREQUIRED=true
+      - ORDERER_GENERAL_LISTENADDRESS=0.0.0.0
+      - ORDERER_GENERAL_LISTENPORT=7050
       - ORDERER_ADMIN_TLS_CLIENTROOTCAS=/var/hyperledger/orderer/tls/ca.crt
     working_dir: /opt/gopath/src/github.com/hyperledger/fabric
-    command: bash -c 'ORDERER_CHANNELPARTICIPATION_MAXREQUESTBODYSIZE=1073741824 ORDERER_ADMIN_TLS_CLIENTAUTHREQUIRED=false orderer'
+    command: bash -c 'ORDERER_GENERAL_LISTENADDRESS=0.0.0.0 ORDERER_GENERAL_LISTENPORT=7050 ORDERER_CHANNELPARTICIPATION_MAXREQUESTBODYSIZE=1073741824 ORDERER_ADMIN_TLS_CLIENTAUTHREQUIRED=true orderer'
     volumes:
       - type: bind
         source: ./crypto-config/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/msp
@@ -51,7 +54,7 @@ services:
     networks:
       fabric-network: {}
     healthcheck:
-      test: ["CMD", "bash", "-c", "ss -ltn | grep -q 7053"]
+      test: ["CMD", "sh", "-c", "ss -ltn | grep -q 7053"]
       interval: 10s
       timeout: 5s
       retries: 10

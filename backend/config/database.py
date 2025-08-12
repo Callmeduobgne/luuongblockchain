@@ -54,7 +54,33 @@ class Database:
             Database.client.admin.command('ping')
             print("Database connection successful")
 
-            # User indexes
+            def ensure_ttl_index(collection, field, seconds, name):
+                try:
+                    coll = Database.db[collection]
+                    existing = list(coll.list_indexes())
+                    # Drop conflicting index on the same name or same key pattern if TTL differs
+                    for idx in existing:
+                        if idx.get('name') == name:
+                            # If index exists but TTL differs, drop it
+                            if idx.get('expireAfterSeconds') != seconds:
+                                coll.drop_index(name)
+                            else:
+                                return  # Index already correct
+                        # Handle unnamed duplicates on the same key
+                        key_pattern = idx.get('key')
+                        if key_pattern and list(key_pattern.items()) == [(field, 1)] and idx.get('expireAfterSeconds') is None:
+                            coll.drop_index(idx['name'])
+                    # Create desired TTL index
+                    coll.create_index(
+                        [(field, 1)],
+                        expireAfterSeconds=seconds,
+                        name=name
+                    )
+                except Exception:
+                    # Best effort; don't crash startup
+                    pass
+
+            # User indexes (idempotent)
             Database.db.users.create_index("email", unique=True)
             Database.db.users.create_index("role")
 
@@ -76,6 +102,23 @@ class Database:
             Database.db.activities.create_index("timestamp")
             Database.db.activities.create_index("user_id")
             Database.db.activities.create_index("type")
+            # Optional TTL for activities (e.g., 180 days) if configured
+            try:
+                import os
+                ttl_days = int(os.getenv('ACTIVITY_TTL_DAYS', '0'))
+                if ttl_days > 0:
+                    ensure_ttl_index('activities', 'timestamp', ttl_days * 24 * 3600, 'activities_ttl')
+            except Exception:
+                pass
+
+            # Security logs TTL (e.g., 365 days) if configured
+            try:
+                import os
+                ttl_days = int(os.getenv('SECURITY_LOG_TTL_DAYS', '0'))
+                if ttl_days > 0:
+                    ensure_ttl_index('security_logs', 'timestamp', ttl_days * 24 * 3600, 'security_logs_ttl')
+            except Exception:
+                pass
 
             print("Database indexes created successfully")
         except Exception as e:

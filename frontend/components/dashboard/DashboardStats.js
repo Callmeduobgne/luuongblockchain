@@ -34,8 +34,9 @@ export default function DashboardStats() {
 
       const token = localStorage.getItem('authToken')
       
+  const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api/v1'
       const data = await apiCall(
-        'http://localhost:8080/api/v1/dashboard/stats',
+        `${apiBase}/dashboard/stats`,
         {
           headers: {
             'Authorization': `Bearer ${token}`,

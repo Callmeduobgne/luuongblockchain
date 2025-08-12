@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server'
+import { API_BASE_URL } from '../../../config/api'
 
 export async function GET(request) {
   try {
     // Get authorization header from request
     const authHeader = request.headers.get('authorization')
     
-    // Call backend API
-    const response = await fetch('http://localhost:5002/api/v1/chaincodes', {
+  // Call backend API
+  const response = await fetch(`${API_BASE_URL}/chaincodes`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
@@ -78,8 +79,8 @@ export async function POST(request) {
     const authHeader = request.headers.get('authorization')
     const body = await request.json()
     
-    // Call backend API
-    const response = await fetch('http://localhost:5002/api/v1/chaincodes', {
+  // Call backend API
+  const response = await fetch(`${API_BASE_URL}/chaincodes`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

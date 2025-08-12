@@ -4,7 +4,7 @@
 import { mockAPI } from './mockData'
 
 // API Configuration
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5003/api/v1'
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api/v1'
 const USE_MOCK_DATA = process.env.NEXT_PUBLIC_USE_MOCK === 'true' || false
 
 // Enhanced fetch wrapper with retry and error handling

@@ -214,8 +214,10 @@ class AuthService:
     def _increment_failed_login_attempts(self, user_id):
         """Increment failed login attempts"""
         try:
+            from bson import ObjectId
+            oid = ObjectId(user_id) if not isinstance(user_id, ObjectId) else user_id
             self.user_model.collection.update_one(
-                {"_id": user_id},
+                {"_id": oid},
                 {"$inc": {"failed_login_attempts": 1}}
             )
         except Exception as e:
@@ -224,8 +226,10 @@ class AuthService:
     def _reset_failed_login_attempts(self, user_id):
         """Reset failed login attempts"""
         try:
+            from bson import ObjectId
+            oid = ObjectId(user_id) if not isinstance(user_id, ObjectId) else user_id
             self.user_model.collection.update_one(
-                {"_id": user_id},
+                {"_id": oid},
                 {"$set": {"failed_login_attempts": 0}}
             )
         except Exception as e:
