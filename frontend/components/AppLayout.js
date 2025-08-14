@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 import AuthWrapper from './AuthWrapper'
 import Header from './Header'
 import Sidebar from './Sidebar'
+import SessionManager, { SessionDebugger } from './SessionManager'
 
 export default function AppLayout({ children }) {
   const [activeItem, setActiveItem] = useState('')
@@ -34,6 +35,9 @@ export default function AppLayout({ children }) {
   return (
     <AuthWrapper>
       <div className="min-h-screen bg-dark-100">
+        <SessionManager />
+        <SessionDebugger />
+        
         <Sidebar
           activeItem={activeItem}
           setActiveItem={setActiveItem}

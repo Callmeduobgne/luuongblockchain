@@ -4,44 +4,53 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { Loader2, Shield } from 'lucide-react'
+import { useAuth } from '../contexts/AuthContext'
 
-export default function ProtectedRoute({ children }) {
-  const [isAuthenticated, setIsAuthenticated] = useState(false)
-  const [loading, setLoading] = useState(true)
+export default function ProtectedRoute({ children, requirePermissions = [], requireRole = null }) {
   const [mounted, setMounted] = useState(false)
   const router = useRouter()
+  const { user, loading, isAuthenticated, checkAuth } = useAuth()
 
   // Handle mounting to prevent hydration mismatch
   useEffect(() => {
     setMounted(true)
   }, [])
 
+  // Check auth when component mounts or when auth state changes
   useEffect(() => {
     if (!mounted) return
-    const checkAuth = () => {
-      const token = localStorage.getItem('authToken')
-      const user = localStorage.getItem('user')
-
-      if (!token || !user) {
-        router.push('/login')
+    
+    if (!loading && !isAuthenticated) {
+      console.log('🚫 Not authenticated, redirecting to login')
+      router.push('/login')
+      return
+    }
+    
+    // Check permissions if required
+    if (isAuthenticated && user && (requirePermissions.length > 0 || requireRole)) {
+      const hasRequiredRole = !requireRole || user.role === requireRole
+      const hasRequiredPermissions = requirePermissions.length === 0 || 
+        requirePermissions.every(permission => user.permissions?.includes(permission))
+      
+      if (!hasRequiredRole || !hasRequiredPermissions) {
+        console.log('🚫 Insufficient permissions, redirecting to dashboard')
+        router.push('/')
         return
       }
-
-      try {
-        JSON.parse(user) // Validate user data
-        setIsAuthenticated(true)
-      } catch (error) {
-        console.error('Invalid user data:', error)
-        localStorage.removeItem('authToken')
-        localStorage.removeItem('user')
-        router.push('/login')
-      } finally {
-        setLoading(false)
-      }
     }
+  }, [mounted, loading, isAuthenticated, user, router, requirePermissions, requireRole])
 
-    checkAuth()
-  }, [router, mounted])
+  // Periodic auth check (every 5 minutes)
+  useEffect(() => {
+    if (!mounted || !isAuthenticated) return
+    
+    const interval = setInterval(() => {
+      console.log('🔄 Periodic auth check...')
+      checkAuth()
+    }, 5 * 60 * 1000) // 5 minutes
+    
+    return () => clearInterval(interval)
+  }, [mounted, isAuthenticated, checkAuth])
 
   if (loading) {
     return (
@@ -56,12 +65,15 @@ export default function ProtectedRoute({ children }) {
           </div>
           <Loader2 className="w-8 h-8 animate-spin text-gold-400 mx-auto mb-4" />
           <p className="text-dark-700">Verifying authentication...</p>
+          <p className="text-xs text-dark-600 mt-2">
+            {user ? `Logged in as: ${user.name} (${user.role})` : 'Checking credentials...'}
+          </p>
         </motion.div>
       </div>
     )
   }
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated || !user) {
     return null // Will redirect to login
   }
 

@@ -49,8 +49,28 @@ const apiClient = {
 
           // Handle specific error cases
           if (response.status === 401) {
-            // Unauthorized - clear token and redirect to login
+            // Unauthorized - try to refresh token first
+            console.log('🔄 401 error, attempting token refresh...')
+            
+            try {
+              const authContext = window.authContext
+              if (authContext && authContext.refreshToken) {
+                await authContext.refreshToken()
+                // Retry the original request with new token
+                const newToken = localStorage.getItem('authToken')
+                config.headers.Authorization = `Bearer ${newToken}`
+                const retryResponse = await fetch(`${API_BASE_URL}${url}`, config)
+                if (retryResponse.ok) {
+                  return await retryResponse.json()
+                }
+              }
+            } catch (refreshError) {
+              console.error('Token refresh failed:', refreshError)
+            }
+            
+            // If refresh fails, clear token and redirect
             localStorage.removeItem('authToken')
+            localStorage.removeItem('user')
             if (typeof window !== 'undefined') {
               window.location.href = '/login'
             }
