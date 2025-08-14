@@ -42,7 +42,7 @@ show_help() {
     echo "   $0 status         - Kiểm tra trạng thái network"
     echo ""
     echo "📦 CHAINCODE MANAGEMENT:"
-    echo "   $0 deploy         - Deploy chaincode ibn-basic"
+    echo "   $0 deploy         - Deploy chaincode ibn"
     echo "   $0 test           - Test chaincode functions"
     echo ""
     echo "🔧 UTILITIES:"
@@ -134,7 +134,7 @@ case "${1:-help}" in
         ;;
     
     "deploy")
-        print_header "Deploy Chaincode IBN-Basic"
+    print_header "Deploy Chaincode IBN"
         cd "$DEPLOY_DIR"
         ./deploy-chaincode.sh
         ;;

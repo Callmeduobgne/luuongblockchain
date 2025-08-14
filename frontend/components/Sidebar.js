@@ -86,13 +86,21 @@ const sidebarItems = [
   },
 ]
 
-export default function Sidebar({ activeItem, setActiveItem }) {
-  // Sidebar is always pinned open
-  const isOpen = true
+export default function Sidebar({ activeItem, setActiveItem, isOpen, setIsOpen }) {
+  // Use props for sidebar state if provided, otherwise use internal state
+  const [internalIsOpen, setInternalIsOpen] = useState(true)
+  const sidebarOpen = isOpen !== undefined ? isOpen : internalIsOpen
+  const setSidebarOpen = setIsOpen || setInternalIsOpen
+  
   const { user, logout } = useAuth()
   const { showInfo } = useUnifiedToast()
   const router = useRouter()
   const pathname = usePathname()
+
+  // Toggle sidebar
+  const toggleSidebar = () => {
+    setSidebarOpen(!sidebarOpen)
+  }
 
   // Update active item based on current pathname
   useEffect(() => {
@@ -137,18 +145,46 @@ export default function Sidebar({ activeItem, setActiveItem }) {
   return (
     <motion.div
       initial={{ x: -250 }}
-      animate={{ x: 0 }}
-      className="fixed left-0 top-0 h-full w-64 bg-dark-200 border-r border-dark-400 z-50"
+      animate={{ x: 0, width: sidebarOpen ? 256 : 80 }}
+      transition={{ duration: 0.3 }}
+      className={`fixed left-0 top-0 h-full bg-dark-200 border-r border-dark-400 z-50 ${
+        sidebarOpen ? 'w-64' : 'w-20'
+      }`}
     >
-      {/* Header - Always visible */}
-      <div className="flex items-center justify-center p-4 border-b border-dark-400">
+      {/* Toggle Button */}
+      <motion.button
+        whileHover={{ scale: 1.1 }}
+        whileTap={{ scale: 0.9 }}
+        onClick={toggleSidebar}
+        className="absolute -right-3 top-6 w-6 h-6 bg-gold-400 rounded-full flex items-center justify-center text-dark-900 hover:bg-gold-300 transition-colors z-10 shadow-lg"
+      >
+        {sidebarOpen ? (
+          <ChevronLeft className="w-4 h-4" />
+        ) : (
+          <ChevronRight className="w-4 h-4" />
+        )}
+      </motion.button>
+
+      {/* Header */}
+      <div className={`flex items-center p-4 border-b border-dark-400 ${
+        !sidebarOpen && 'justify-center'
+      }`}>
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           className="flex items-center space-x-2"
         >
           <Sparkles className="w-8 h-8 text-gold-400 animate-pulse" />
-          <h1 className="text-xl font-bold gradient-text">IBN Network</h1>
+          {sidebarOpen && (
+            <motion.h1
+              initial={{ opacity: 0, width: 0 }}
+              animate={{ opacity: 1, width: 'auto' }}
+              exit={{ opacity: 0, width: 0 }}
+              className="text-xl font-bold gradient-text whitespace-nowrap overflow-hidden"
+            >
+              IBN Network
+            </motion.h1>
+          )}
         </motion.div>
       </div>
 
@@ -164,17 +200,23 @@ export default function Sidebar({ activeItem, setActiveItem }) {
               initial={{ opacity: 0, x: -20 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: index * 0.1 }}
-              className={`sidebar-item mb-2 ${isActive ? 'active' : ''}`}
+              className={`sidebar-item mb-2 ${isActive ? 'active' : ''} ${
+                !sidebarOpen && 'justify-center px-2'
+              }`}
               onClick={() => handleNavigation(item)}
+              title={!sidebarOpen ? item.label : undefined}
             >
               <Icon className={`w-5 h-5 ${isActive ? 'text-gold-400' : 'text-dark-600'} group-hover:text-gold-400 transition-colors`} />
-              <motion.span
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="ml-3 text-sm font-medium"
-              >
-                {item.label}
-              </motion.span>
+              {sidebarOpen && (
+                <motion.span
+                  initial={{ opacity: 0, width: 0 }}
+                  animate={{ opacity: 1, width: 'auto' }}
+                  exit={{ opacity: 0, width: 0 }}
+                  className="ml-3 text-sm font-medium whitespace-nowrap overflow-hidden"
+                >
+                  {item.label}
+                </motion.span>
+              )}
               {isActive && (
                 <motion.div
                   layoutId="activeIndicator"
@@ -193,19 +235,22 @@ export default function Sidebar({ activeItem, setActiveItem }) {
           whileTap={{ scale: 0.95 }}
           onClick={handleLogout}
           className={`w-full flex items-center space-x-3 p-3 rounded-lg text-red-400 hover:bg-red-400/10 transition-colors ${
-            !isOpen && 'justify-center'
+            !sidebarOpen && 'justify-center'
           }`}
+          title={!sidebarOpen ? 'Logout' : undefined}
         >
           <LogOut className="w-5 h-5" />
-          {isOpen && <span className="font-medium">Logout</span>}
+          {sidebarOpen && <span className="font-medium">Logout</span>}
         </motion.button>
       </div>
 
       {/* Footer */}
-      {isOpen && (
+      {sidebarOpen && (
         <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
+          initial={{ opacity: 0, scale: 0.8 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.8 }}
+          transition={{ duration: 0.2 }}
           className="absolute bottom-4 left-4 right-4"
         >
           <div className="card-dark p-4 text-center">

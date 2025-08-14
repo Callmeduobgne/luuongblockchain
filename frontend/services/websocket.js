@@ -1,5 +1,5 @@
-// Mock WebSocket service for real-time updates
-// Temporary implementation until backend WebSocket is ready
+// WebSocket service for real-time updates
+// Connects to backend WebSocket for live data
 
 class WebSocketService {
   constructor() {
@@ -7,23 +7,98 @@ class WebSocketService {
     this.isConnecting = false
     this.isAuthenticated = false
     this.currentUserId = null
+    this.ws = null
+    this.reconnectAttempts = 0
+    this.maxReconnectAttempts = 5
+    this.reconnectDelay = 1000
   }
 
-  // Mock connect method
+  // Real WebSocket connection
   connect(token = null) {
-    console.log('WebSocket: Using mock connection (backend WebSocket not implemented)')
+    if (this.isConnecting || (this.ws && this.ws.readyState === WebSocket.OPEN)) {
+      return Promise.resolve()
+    }
 
-    // Simulate successful connection
-    setTimeout(() => {
-      this.isConnecting = false
-      this.isAuthenticated = !!token
-      this.emit('connected')
-
-      // Simulate some mock activities
-      this.simulateMockData()
-    }, 100)
-
-    return Promise.resolve()
+    this.isConnecting = true
+    
+    const wsUrl = process.env.NEXT_PUBLIC_WS_URL || 'ws://192.168.1.130:5001'
+    
+    return new Promise((resolve, reject) => {
+      try {
+        this.ws = new WebSocket(wsUrl)
+        
+        this.ws.onopen = () => {
+          console.log('✅ WebSocket connected to backend')
+          this.isConnecting = false
+          this.isAuthenticated = !!token
+          this.reconnectAttempts = 0
+          
+          // Send authentication if token provided
+          if (token) {
+            this.ws.send(JSON.stringify({ type: 'auth', token }))
+          }
+          
+          this.emit('connected')
+          resolve()
+        }
+        
+        this.ws.onmessage = (event) => {
+          try {
+            const data = JSON.parse(event.data)
+            this.handleMessage(data)
+          } catch (error) {
+            console.error('WebSocket message parse error:', error)
+          }
+        }
+        
+        this.ws.onclose = () => {
+          console.log('WebSocket disconnected')
+          this.isConnecting = false
+          this.emit('disconnected')
+          this.handleReconnect()
+        }
+        
+        this.ws.onerror = (error) => {
+          console.error('WebSocket error:', error)
+          this.isConnecting = false
+          reject(error)
+        }
+        
+      } catch (error) {
+        console.error('WebSocket connection failed:', error)
+        this.isConnecting = false
+        reject(error)
+      }
+    })
+  }
+  
+  // Handle auto-reconnection
+  handleReconnect() {
+    if (this.reconnectAttempts < this.maxReconnectAttempts) {
+      this.reconnectAttempts++
+      console.log(`Attempting to reconnect... (${this.reconnectAttempts}/${this.maxReconnectAttempts})`)
+      
+      setTimeout(() => {
+        this.connect()
+      }, this.reconnectDelay * this.reconnectAttempts)
+    }
+  }
+  
+  // Handle incoming messages
+  handleMessage(data) {
+    switch (data.type) {
+      case 'activity':
+        this.emit('activity', data.payload)
+        break
+      case 'stats':
+        this.emit('stats', data.payload)
+        break
+      case 'network':
+        this.emit('network', data.payload)
+        break
+      default:
+        console.log('Unknown WebSocket message type:', data.type)
+    }
   }
 
   // Disconnect from WebSocket

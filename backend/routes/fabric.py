@@ -1,7 +1,8 @@
 from flask import Blueprint, request, jsonify
 from services.auth_service import AuthService
 from services.fabric_service import FabricService
-# from fabric_network.fabric_utils import FabricNetworkUtils  # Temporarily disabled
+import subprocess
+import os
 import logging
 
 logger = logging.getLogger(__name__)
@@ -9,7 +10,6 @@ logger = logging.getLogger(__name__)
 fabric_bp = Blueprint('fabric', __name__)
 auth_service = AuthService()
 fabric_service = FabricService()
-# fabric_utils = FabricNetworkUtils()  # Temporarily disabled
 
 @fabric_bp.route('/status', methods=['GET'])
 @auth_service.require_auth
@@ -59,8 +59,17 @@ def get_orderers():
 def test_connection():
     """POST /api/v1/fabric/test"""
     try:
-        # Check if network is running
-        is_running, message = fabric_utils.check_network_running()
+        # Check if network is running by looking for docker compose services
+        try:
+            result = subprocess.run([
+                "docker", "ps", "--format", "{{.Names}}"
+            ], capture_output=True, text=True, timeout=10)
+            names = result.stdout.splitlines()
+            is_running = any("orderer" in n or "peer0" in n for n in names)
+            message = "running" if is_running else "not running"
+        except Exception:
+            is_running = False
+            message = "docker not accessible"
 
         if not is_running:
             return jsonify({
@@ -72,15 +81,17 @@ def test_connection():
         # Test connection to network
         status = fabric_service.get_network_status()
 
-        # Get crypto materials status
-        crypto_materials, crypto_message = fabric_utils.get_crypto_materials()
+        # Get crypto materials status (simple filesystem check)
+        crypto_path = fabric_service.crypto_path
+        has_crypto = os.path.isdir(crypto_path)
+        crypto_message = "found" if has_crypto else "missing"
 
         return jsonify({
             'success': True,
             'message': 'Connection test successful',
             'network_status': status,
             'crypto_status': {
-                'available': crypto_materials is not None,
+                'available': has_crypto,
                 'message': crypto_message
             },
             'sdk_status': {
@@ -133,7 +144,7 @@ def get_network_profile():
             ],
             "channels": [
                 {
-                    "name": "mychannel",
+                    "name": "ibnchannel",
                     "organizations": ["IbnMSP", "Partner1MSP", "Partner2MSP"]
                 }
             ]
@@ -235,14 +246,26 @@ def get_certificate_authorities():
 def fabric_health():
     """GET /api/v1/fabric/health - Check Fabric network health"""
     try:
-        # Check network status
-        is_running, network_message = fabric_utils.check_network_running()
+        # Check network status via docker
+        try:
+            result = subprocess.run(["docker", "ps", "--format", "{{.Names}}"], capture_output=True, text=True, timeout=10)
+            names = result.stdout.splitlines()
+            is_running = any("orderer" in n or "peer0" in n for n in names)
+            network_message = "running" if is_running else "not running"
+        except Exception as _:
+            is_running = False
+            network_message = "docker not accessible"
 
-        # Get crypto materials
-        crypto_materials, crypto_message = fabric_utils.get_crypto_materials()
+        # Get crypto materials (filesystem check)
+        crypto_path = fabric_service.crypto_path
+        has_crypto = os.path.isdir(crypto_path)
+        crypto_message = "found" if has_crypto else "missing"
 
-        # Get chaincode info
-        chaincodes, chaincode_message = fabric_utils.get_chaincode_info()
+        # Get chaincode info (mock)
+        chaincodes = [
+            {"name": "ibn", "version": "1.0", "channel": "ibnchannel"}
+        ]
+        chaincode_message = "mocked"
 
         health_status = {
             'overall_status': 'healthy' if is_running else 'unhealthy',
@@ -251,7 +274,7 @@ def fabric_health():
                 'message': network_message
             },
             'crypto_materials': {
-                'available': crypto_materials is not None,
+                'available': has_crypto,
                 'message': crypto_message
             },
             'chaincodes': {

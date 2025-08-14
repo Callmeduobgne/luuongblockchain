@@ -105,10 +105,10 @@ fabric-ibn-network/
 │       └── ibn.ictu.edu.vn/
 ├── channel-artifacts/           # Channel configuration files
 │   ├── genesis.block
-│   ├── mychannel.tx
+│   ├── ibnchannel.tx
 │   └── ibnMSPanchors.tx
 ├── chaincode/                   # Smart contracts
-│   └── fabcar/
+│   └── ibn-basic/
 │       ├── go/
 │       ├── javascript/
 │       └── java/
@@ -207,8 +207,8 @@ export ORDERER_CA=$PWD/crypto-config/ordererOrganizations/ictu.edu.vn/orderers/o
 # Network Configuration
 export ORG_NAME="ibn"
 export DOMAIN_NAME="ictu.edu.vn"
-export CHANNEL_NAME="mychannel"
-export CHAINCODE_NAME="fabcar"
+export CHANNEL_NAME="ibnchannel"
+export CHAINCODE_NAME="ibn"
 export CHAINCODE_VERSION="1.0"
 
 # Docker Configuration
@@ -445,13 +445,15 @@ docker exec -it cli bash
 ## 📞 HỖ TRỢ KỸ THUẬT
 
 ### Liên hệ
-- **Email:** support@ictu.edu.vn
+
+- **Email:** <support@ictu.edu.vn>
 - **Hotline:** 024-3791-7979
-- **Documentation:** https://hyperledger-fabric.readthedocs.io/
+- **Documentation:** <https://hyperledger-fabric.readthedocs.io/>
 
 ### Troubleshooting Resources
-- **Fabric Samples:** https://github.com/hyperledger/fabric-samples
-- **Community Forum:** https://discord.gg/hyperledger
+
+- **Fabric Samples:** <https://github.com/hyperledger/fabric-samples>
+- **Community Forum:** <https://discord.gg/hyperledger>
 - **Stack Overflow:** Tag `hyperledger-fabric`
 
 ---

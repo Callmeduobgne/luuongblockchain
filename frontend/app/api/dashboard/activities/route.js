@@ -48,7 +48,7 @@ export async function GET(request) {
           id: "3",
           user: "david.rodriguez@ibn.com",
           action: "channel_viewed",
-          message: "viewed channel 'supply-chain-channel'",
+          message: "viewed channel 'ibnchannel'",
           timestamp: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
           type: "channel"
         }

@@ -1,10 +1,10 @@
 // API service for IBN Blockchain Network
 // Kết nối với backend Flask API
 
+import { API_BASE_URL } from '../config/api'
 import { mockAPI } from './mockData'
 
-// API Configuration
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api/v1'
+// Use centralized API configuration
 const USE_MOCK_DATA = process.env.NEXT_PUBLIC_USE_MOCK === 'true' || false
 
 // Enhanced fetch wrapper with retry and error handling
@@ -485,8 +485,8 @@ export const fabricAPI = {
     return {
       name: 'IBN Network',
       version: '1.0',
-      channels: ['supply-chain-channel', 'asset-transfer-channel'],
-      organizations: ['Org1', 'Org2', 'Org3']
+      channels: ['ibnchannel', 'asset-transfer-channel'],
+      organizations: ['IbnMSP', 'Partner1MSP', 'Partner2MSP']
     }
   },
   subscribeToEvents: async (eventData) => {

@@ -5,7 +5,7 @@ from flask_jwt_extended import JWTManager
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from utils.limiter import limiter as limiter_instance
-from config import config
+from config.config import config
 from config.database import Database
 
 def create_app(config_name='development'):
@@ -26,7 +26,10 @@ def create_app(config_name='development'):
             'http://localhost:3002',
             'http://127.0.0.1:3000',
             'http://127.0.0.1:3001',
-            'http://127.0.0.1:3002'
+            'http://127.0.0.1:3002',
+            'http://192.168.1.130:3000',
+            'http://192.168.1.130:3001',
+            'http://192.168.1.130:3002'
         ]
     CORS(app,
          origins=origins,

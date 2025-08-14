@@ -37,13 +37,14 @@ class FabricService:
 
         # Docker CLI configuration
         self.cli_container = "cli"
-        self.channel_name = "mychannel"
+        self.channel_name = "ibnchannel"
 
         # Skip heavy initialization in quick start mode
         if os.getenv('SKIP_FABRIC_INIT') != '1':
             self._initialize_fabric()
         else:
             logger.info("⚡ Skipping Fabric initialization for faster startup")
+
         self.orderer_url = "orderer.ictu.edu.vn:7050"
         self.peers = [
             "peer0.ibn.ictu.edu.vn:7051",
@@ -120,6 +121,9 @@ class FabricService:
     def _setup_admin_user(self):
         """Setup admin user with certificates"""
         try:
+            if self.client is None:
+                logger.info("No Fabric client available; skipping admin user setup")
+                return
             # Path to admin certificates
             admin_cert_path = str(Path(self.crypto_path) / 'peerOrganizations' / 'ibn.ictu.edu.vn' / 'users' / 'Admin@ibn.ictu.edu.vn' / 'msp' / 'signcerts')
             admin_key_path = str(Path(self.crypto_path) / 'peerOrganizations' / 'ibn.ictu.edu.vn' / 'users' / 'Admin@ibn.ictu.edu.vn' / 'msp' / 'keystore')
@@ -198,6 +202,8 @@ class FabricService:
     def _get_real_network_status(self):
         """Get real network status from Fabric network"""
         try:
+            if self.client is None:
+                raise Exception("Fabric client not initialized")
             status = {
                 "network_name": "ibn-network",
                 "status": "active",
@@ -214,7 +220,7 @@ class FabricService:
             try:
                 channel_info = self.client.query_info(
                     requestor=self.admin_user,
-                    channel_name='mychannel',
+                    channel_name='ibnchannel',
                     peers=['peer0.ibn.ictu.edu.vn']
                 )
 
@@ -280,7 +286,7 @@ class FabricService:
                     "organization": "IbnMSP"
                 }
             ],
-            "channels": ["mychannel"],  # Added channels array
+            "channels": ["ibnchannel"],  # Added channels array
             "fabric_sdk": {
                 "status": "connected",  # Changed from "mock" to "connected"
                 "version": "0.8.0"
@@ -301,6 +307,8 @@ class FabricService:
     def _invoke_real_chaincode(self, channel_name, chaincode_name, function_name, args, user_id):
         """Invoke real chaincode using Fabric SDK"""
         try:
+            if self.client is None:
+                raise Exception("Fabric client not initialized")
             # Create transaction request
             transaction_request = {
                 'targets': ['peer0.ibn.ictu.edu.vn'],
@@ -418,6 +426,8 @@ class FabricService:
     def _query_real_chaincode(self, channel_name, chaincode_name, function_name, args):
         """Query real chaincode using Fabric SDK"""
         try:
+            if self.client is None:
+                raise Exception("Fabric client not initialized")
             # Query chaincode
             response = self.client.chaincode_query(
                 requestor=self.admin_user,
@@ -496,9 +506,10 @@ class FabricService:
                 ]
             }
         except Exception as e:
+            logger.error(f"Failed to get channel info: {e}")
             raise Exception(f"Failed to get channel info: {e}")
     
-    def deploy_chaincode(self, chaincode_name, chaincode_path, channel_name='mychannel',
+    def deploy_chaincode(self, chaincode_name, chaincode_path, channel_name='ibnchannel',
                         version='1.0', language='javascript', endorsement_policy='',
                         init_required=False, collections_config=None):
         """Deploy chaincode to Fabric network"""
@@ -556,15 +567,16 @@ class FabricService:
                 "version": version
             }
 
-    def upgrade_chaincode(self, chaincode_name, new_version, channel_name='mychannel'):
+    def upgrade_chaincode(self, chaincode_name, new_version, channel_name='ibnchannel'):
         """Upgrade existing chaincode"""
         try:
             logger.info(f"Starting chaincode upgrade: {chaincode_name} to v{new_version}")
 
-            if hasattr(self, 'mock_mode') and self.mock_mode:
+            # If we're not connected via CLI, use mock upgrade
+            if self.connection_mode != "docker_cli":
                 return self._mock_upgrade_chaincode(chaincode_name, new_version, channel_name)
 
-            # Real upgrade process would go here
+            # Real upgrade process would go here; for now, fallback to mock
             return self._mock_upgrade_chaincode(chaincode_name, new_version, channel_name)
 
         except Exception as e:

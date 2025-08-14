@@ -29,7 +29,7 @@ export async function GET(request) {
     return NextResponse.json({
       channel_metrics: [
         {
-          name: "supply-chain-channel",
+          name: "ibnchannel",
           transaction_count: 15420,
           block_height: 2847,
           organizations: 4,

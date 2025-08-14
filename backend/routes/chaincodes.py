@@ -57,7 +57,7 @@ def deploy_chaincode():
             deployment_result = fabric_service.deploy_chaincode(
                 chaincode_name=data['name'],
                 chaincode_path=data.get('chaincode_path', ''),
-                channel_name=data.get('channel_name', 'mychannel'),
+                channel_name=data.get('channel_name', 'ibnchannel'),
                 version=data.get('version', '1.0'),
                 language=data.get('language', 'javascript'),
                 endorsement_policy=data.get('endorsement_policy', ''),
@@ -307,7 +307,7 @@ def redeploy_chaincode(chaincode_id):
         deployment_result = fabric_service.deploy_chaincode(
             chaincode_name=chaincode['name'],
             chaincode_path=data.get('chaincode_path', chaincode.get('chaincode_path', '')),
-            channel_name=data.get('channel_name', chaincode.get('channel_name', 'mychannel')),
+            channel_name=data.get('channel_name', chaincode.get('channel_name', 'ibnchannel')),
             version=data.get('version', chaincode.get('version', '1.0')),
             language=data.get('language', chaincode.get('language', 'javascript')),
             endorsement_policy=data.get('endorsement_policy', chaincode.get('endorsement_policy', '')),
@@ -361,7 +361,7 @@ def deploy_chaincode_file():
         # Get form data
         chaincode_name = request.form.get('name')
         chaincode_version = request.form.get('version', '1.0')
-        channel_name = request.form.get('channel', 'mychannel')
+        channel_name = request.form.get('channel', 'ibnchannel')
         language = request.form.get('language', 'golang')
         description = request.form.get('description', '')
         init_required = request.form.get('init_required', 'false').lower() == 'true'
@@ -417,7 +417,7 @@ def deploy_chaincode_file():
             try:
                 os.remove(file_path)
                 os.rmdir(temp_dir)
-            except:
+            except Exception:
                 pass  # Ignore cleanup errors
 
     except Exception as e:

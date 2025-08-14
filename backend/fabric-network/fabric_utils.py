@@ -78,7 +78,7 @@ class FabricNetworkUtils:
         except Exception as e:
             return None, f"Failed to get crypto materials: {e}"
     
-    def get_channel_config(self, channel_name="mychannel"):
+    def get_channel_config(self, channel_name="ibnchannel"):
         """Get channel configuration"""
         try:
             config_path = f"{self.network_path}/deployment-package/channel-artifacts"
@@ -86,8 +86,8 @@ class FabricNetworkUtils:
             if not os.path.exists(config_path):
                 return None, "Channel artifacts not found"
             
-            # Look for channel configuration
-            channel_tx = f"{config_path}/channel.tx"
+            # Look for channel configuration (generated as <CHANNEL_NAME>.tx)
+            channel_tx = f"{config_path}/{channel_name}.tx"
             genesis_block = f"{config_path}/genesis.block"
             
             config = {

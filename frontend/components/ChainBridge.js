@@ -15,10 +15,10 @@ import {
 } from 'lucide-react'
 
 const fabricEndpoints = {
-  orderer: 'orderer.example.com:7050',
-  peer1: 'peer0.org1.example.com:7051',
-  peer2: 'peer0.org2.example.com:9051',
-  ca: 'ca.org1.example.com:7054'
+  orderer: 'orderer.ictu.edu.vn:7050',
+  peer1: 'peer0.ibn.ictu.edu.vn:7051',
+  peer2: 'peer0.partner1.ibn.ictu:8051',
+  ca: 'ca.ibn.ictu.edu.vn:7054'
 }
 
 export default function ChainBridge() {
@@ -103,7 +103,7 @@ export default function ChainBridge() {
           className="card-dark"
         >
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-dark-900">Peer Org1</h3>
+            <h3 className="text-lg font-semibold text-dark-900">Ibn Peer</h3>
             <Globe className="w-5 h-5 text-green-400" />
           </div>
           <StatusIndicator status={connectionStatus.peer1} label="Connected" />
@@ -120,7 +120,7 @@ export default function ChainBridge() {
           className="card-dark"
         >
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-dark-900">Peer Org2</h3>
+            <h3 className="text-lg font-semibold text-dark-900">Partner1 Peer</h3>
             <Globe className="w-5 h-5 text-green-400" />
           </div>
           <StatusIndicator status={connectionStatus.peer2} label="Connected" />
@@ -285,10 +285,10 @@ export default function ChainBridge() {
         
         <div className="space-y-3">
           {[
-            { time: '14:32:15', action: 'Chaincode invocation', status: 'success', details: 'asset-transfer.CreateAsset executed successfully' },
+            { time: '14:32:15', action: 'Chaincode invocation', status: 'success', details: 'ibn.CreateAsset executed successfully' },
             { time: '14:31:42', action: 'Query transaction', status: 'success', details: 'Retrieved transaction 0x7a8b9c2d...' },
-            { time: '14:30:18', action: 'Channel join', status: 'success', details: 'Peer0.org2 joined channel1' },
-            { time: '14:29:55', action: 'Certificate renewal', status: 'info', details: 'CA certificate updated for org1' },
+            { time: '14:30:18', action: 'Channel join', status: 'success', details: 'peer0.partner1.ibn.ictu joined ibnchannel' },
+            { time: '14:29:55', action: 'Certificate renewal', status: 'info', details: 'CA certificate updated for IbnMSP' },
             { time: '14:28:33', action: 'Block commitment', status: 'success', details: 'Block #15432 committed to ledger' }
           ].map((activity, index) => (
             <div key={index} className="bg-dark-300 rounded-lg p-4 border border-dark-400 flex items-center justify-between">

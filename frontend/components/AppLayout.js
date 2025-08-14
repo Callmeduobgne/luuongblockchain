@@ -8,6 +8,7 @@ import Sidebar from './Sidebar'
 
 export default function AppLayout({ children }) {
   const [activeItem, setActiveItem] = useState('')
+  const [sidebarOpen, setSidebarOpen] = useState(true)
   const pathname = usePathname()
 
   // Map paths to sidebar items
@@ -36,9 +37,13 @@ export default function AppLayout({ children }) {
         <Sidebar
           activeItem={activeItem}
           setActiveItem={setActiveItem}
+          isOpen={sidebarOpen}
+          setIsOpen={setSidebarOpen}
         />
 
-        <div className="ml-64">
+        <div className={`transition-all duration-300 ${
+          sidebarOpen ? 'ml-64' : 'ml-20'
+        }`}>
           <Header />
 
           <main className="min-h-screen bg-dark-100 w-full max-w-full overflow-x-hidden">

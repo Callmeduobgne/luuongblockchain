@@ -8,6 +8,16 @@ from models.activity import Activity
 from datetime import datetime, timedelta, timezone
 import calendar
 
+# Constants
+ADMIN_USER = "Admin User"
+DEFAULT_PERIOD = "Last 30 days"
+DAY_LABELS = ["Day 1", "Day 2", "Day 3", "Day 4", "Day 5", "Day 6", "Day 7"]
+
+# Helper function for consistent datetime
+def utc_now():
+    """Get current UTC datetime"""
+    return datetime.now(timezone.utc)
+
 analytics_bp = Blueprint('analytics', __name__)
 auth_service = AuthService()
 
@@ -154,7 +164,7 @@ def get_recent_activities():
         
         for i in range(100):  # Generate 100 mock activities
             activity_type_selected = activity_types[i % len(activity_types)]
-            timestamp = datetime.utcnow() - timedelta(hours=i)
+            timestamp = utc_now() - timedelta(hours=i)
             
             activity = {
                 "id": f"activity_{i}",
@@ -419,8 +429,7 @@ def analytics_user_activity():
                 ]
             })
 
-        from datetime import datetime, timedelta
-        seven_days_ago = datetime.utcnow() - timedelta(days=7)
+        seven_days_ago = utc_now() - timedelta(days=7)
 
         pipeline = [
             {"$match": {"timestamp": {"$gte": seven_days_ago}}},
@@ -456,9 +465,8 @@ def analytics_system_performance():
     """GET /api/v1/analytics/system-performance - System performance metrics"""
     try:
         import random
-        from datetime import datetime, timedelta
         performance_data = []
-        base_time = datetime.utcnow() - timedelta(hours=24)
+        base_time = utc_now() - timedelta(hours=24)
         for i in range(24):
             timestamp = base_time + timedelta(hours=i)
             performance_data.append({
@@ -499,7 +507,7 @@ def analytics_channel_metrics():
                 "organizations": len(channel.get('organizations', [])),
                 "peers": len(channel.get('peers', [])),
                 "status": channel.get('status', 'Unknown'),
-                "last_activity": channel.get('updated_at', datetime.utcnow().isoformat())
+                "last_activity": channel.get('updated_at', utc_now().isoformat())
             })
         channel_metrics.sort(key=lambda x: x['transaction_count'], reverse=True)
         return jsonify({
@@ -513,76 +521,6 @@ def analytics_channel_metrics():
         })
     except Exception as e:
         return jsonify({"channel_metrics": [], "summary": {}, "error": str(e)})
-
-@analytics_bp.route('/system-performance', methods=['GET'])
-def get_system_performance():
-    """GET /api/v1/analytics/system-performance - System performance analytics"""
-    try:
-        import psutil
-
-        # Get current system metrics
-        cpu_percent = psutil.cpu_percent(interval=1)
-        memory = psutil.virtual_memory()
-        disk = psutil.disk_usage('/')
-
-        # Generate performance history (last 24 hours)
-        performance_history = []
-        current_time = datetime.now(timezone.utc)
-
-        for i in range(24):
-            hour_time = current_time - timedelta(hours=i)
-
-            # Mock historical data with some variation
-            import random
-            performance_history.insert(0, {
-                'timestamp': hour_time.strftime('%H:%M'),
-                'cpu': max(0, min(100, cpu_percent + random.randint(-20, 20))),
-                'memory': max(0, min(100, memory.percent + random.randint(-15, 15))),
-                'disk': max(0, min(100, disk.percent + random.randint(-5, 5))),
-                'response_time': max(50, 200 + random.randint(-50, 100))
-            })
-
-        # API response times (mock data)
-        api_performance = [
-            {'endpoint': '/api/v1/dashboard/stats', 'avg_response': 120, 'requests': 1250},
-            {'endpoint': '/api/v1/dashboard/activities', 'avg_response': 85, 'requests': 890},
-            {'endpoint': '/api/v1/users', 'avg_response': 95, 'requests': 650},
-            {'endpoint': '/api/v1/projects', 'avg_response': 110, 'requests': 420},
-            {'endpoint': '/api/v1/channels', 'avg_response': 75, 'requests': 380}
-        ]
-
-        return jsonify({
-            'success': True,
-            'data': {
-                'current': {
-                    'cpu': cpu_percent,
-                    'memory': memory.percent,
-                    'disk': disk.percent,
-                    'uptime': '5d 12h 30m'  # Mock uptime
-                },
-                'history': performance_history,
-                'api_performance': api_performance,
-                'alerts': [
-                    {
-                        'type': 'info',
-                        'message': 'System performance is optimal',
-                        'timestamp': current_time.isoformat()
-                    }
-                ] if cpu_percent < 80 and memory.percent < 80 else [
-                    {
-                        'type': 'warning',
-                        'message': 'High resource usage detected',
-                        'timestamp': current_time.isoformat()
-                    }
-                ]
-            }
-        })
-
-    except Exception as e:
-        return jsonify({
-            'success': False,
-            'message': f'Error fetching system performance: {str(e)}'
-        }), 500
 
 @analytics_bp.route('/dashboard-summary', methods=['GET'])
 def get_dashboard_summary():

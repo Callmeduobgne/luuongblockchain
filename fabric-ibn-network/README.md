@@ -5,15 +5,16 @@
 Production-ready multi-organization Hyperledger Fabric network với 3 organizations, 3 peers, 1 orderer và chaincode asset management.
 
 **Network Architecture:**
+
 - **3 Organizations**: IbnMSP, Partner1MSP, Partner2MSP
-- **3 Peers**: peer0.ibn.ictu.edu.vn, peer0.partner1.example.com, peer0.partner2.example.com
+- **3 Peers**: peer0.ibn.ictu.edu.vn, peer0.partner1.ibn.ictu, peer0.partner2.ibn.ictu
 - **1 Orderer**: orderer.ictu.edu.vn
-- **3 Certificate Authorities**: ca.ibn.ictu.edu.vn, ca.partner1.example.com, ca.partner2.example.com
-- **Chaincode**: ibn-basic (Asset management)
+- **3 Certificate Authorities**: ca.ibn.ictu.edu.vn, ca.partner1.ibn.ictu, ca.partner2.ibn.ictu
+- **Chaincode**: ibn (Asset management)
 
 ## 📂 Project Structure
 
-```
+```bash
 fabric-ibn-network/
 ├── 📁 production-network/        # 🎯 MAIN PRODUCTION DEPLOYMENT
 │   ├── config/                   # Production configurations
@@ -129,13 +130,13 @@ docker ps
 
 ```bash
 # Query all assets
-docker exec cli peer chaincode query -C multichannel -n ibn-basic -c '{"function":"GetAllAssets","Args":[]}'
+docker exec cli peer chaincode query -C ibnchannel -n ibn -c '{"function":"GetAllAssets","Args":[]}'
 
 # Create asset
-docker exec cli peer chaincode invoke -o orderer.ictu.edu.vn:7050 --tls --cafile /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/ordererOrganizations/ictu.edu.vn/tlsca/tlsca.ictu.edu.vn-cert.pem -C multichannel -n ibn-basic --peerAddresses peer0.ibn.ictu.edu.vn:7051 --tlsRootCertFiles /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/ibn.ictu.edu.vn/peers/peer0.ibn.ictu.edu.vn/tls/ca.crt --peerAddresses peer0.partner1.example.com:8051 --tlsRootCertFiles /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner1.example.com/peers/peer0.partner1.example.com/tls/ca.crt -c '{"function":"CreateAsset","Args":["asset8","orange","25","Server","1500"]}'
+docker exec cli peer chaincode invoke -o orderer.ictu.edu.vn:7050 --tls --cafile /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/ordererOrganizations/ictu.edu.vn/tlsca/tlsca.ictu.edu.vn-cert.pem -C ibnchannel -n ibn --peerAddresses peer0.ibn.ictu.edu.vn:7051 --tlsRootCertFiles /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/ibn.ictu.edu.vn/peers/peer0.ibn.ictu.edu.vn/tls/ca.crt --peerAddresses peer0.partner1.ibn.ictu:8051 --tlsRootCertFiles /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner1.ibn.ictu/peers/peer0.partner1.ibn.ictu/tls/ca.crt -c '{"function":"CreateAsset","Args":["asset8","orange","25","Server","1500"]}'
 
 # Transfer asset
-docker exec cli peer chaincode invoke -o orderer.ictu.edu.vn:7050 --tls --cafile /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/ordererOrganizations/ictu.edu.vn/tlsca/tlsca.ictu.edu.vn-cert.pem -C multichannel -n ibn-basic --peerAddresses peer0.ibn.ictu.edu.vn:7051 --tlsRootCertFiles /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/ibn.ictu.edu.vn/peers/peer0.ibn.ictu.edu.vn/tls/ca.crt --peerAddresses peer0.partner2.example.com:9051 --tlsRootCertFiles /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner2.example.com/peers/peer0.partner2.example.com/tls/ca.crt -c '{"function":"TransferAsset","Args":["asset8","NewOwner"]}'
+docker exec cli peer chaincode invoke -o orderer.ictu.edu.vn:7050 --tls --cafile /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/ordererOrganizations/ictu.edu.vn/tlsca/tlsca.ictu.edu.vn-cert.pem -C ibnchannel -n ibn --peerAddresses peer0.ibn.ictu.edu.vn:7051 --tlsRootCertFiles /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/ibn.ictu.edu.vn/peers/peer0.ibn.ictu.edu.vn/tls/ca.crt --peerAddresses peer0.partner2.ibn.ictu:9051 --tlsRootCertFiles /opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner2.ibn.ictu/peers/peer0.partner2.ibn.ictu/tls/ca.crt -c '{"function":"TransferAsset","Args":["asset8","NewOwner"]}'
 ```
 
 ## 🛠️ Management Commands
@@ -162,6 +163,7 @@ docker-compose down && docker-compose up -d
 ### Common Issues
 
 **Container fails to start:**
+
 ```bash
 docker logs <container_name>
 df -h  # Check disk space
@@ -169,6 +171,7 @@ free -h  # Check memory
 ```
 
 **Chaincode operations fail:**
+
 ```bash
 # Verify all containers running
 docker ps
@@ -181,6 +184,7 @@ docker exec cli peer channel list
 ```
 
 **Network connectivity:**
+
 ```bash
 # Test port connectivity
 telnet server-ip 7051
@@ -203,6 +207,7 @@ sudo ufw status
 **Last Updated**: July 2025
 
 **Network Features:**
+
 - Multi-organization consensus
 - Cross-org data consistency
 - Production-grade security
