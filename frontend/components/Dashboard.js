@@ -33,7 +33,7 @@ import { downloadJSON } from '../utils/downloadHelper'
 import { useAuth } from '../contexts/AuthContext'
 import { showSuccess, showInfo, showError } from '../utils/toast'
 import { apiCall, handleAPIError, isOnline, setupNetworkMonitoring } from '../utils/apiErrorHandler'
-import { API_BASE_URL, API_ENDPOINTS } from '../config/api'
+import { API_BASE_URL, API_ENDPOINTS } from '@api'
 
 export default function Dashboard() {
   const { user } = useAuth()
@@ -251,7 +251,8 @@ export default function Dashboard() {
           maxRetries: 2,
           retryDelay: 1000,
           showToast: false,
-          timeout: 8000
+          timeout: 8000,
+          useCache: false
         }
       )
 
@@ -288,7 +289,8 @@ export default function Dashboard() {
           maxRetries: 2,
           retryDelay: 1000,
           showToast: false,
-          timeout: 8000
+          timeout: 8000,
+          useCache: false
         }
       )
 
@@ -322,7 +324,8 @@ export default function Dashboard() {
           maxRetries: 2,
           retryDelay: 1000,
           showToast: false,
-          timeout: 8000
+          timeout: 8000,
+          useCache: false
         }
       )
 
@@ -358,7 +361,8 @@ export default function Dashboard() {
           maxRetries: 2,
           retryDelay: 1000,
           showToast: false, // We'll handle toasts manually
-          timeout: 8000
+          timeout: 8000,
+          useCache: false
         }
       )
 

@@ -506,7 +506,6 @@ class FabricService:
                 ]
             }
         except Exception as e:
-            logger.error(f"Failed to get channel info: {e}")
             raise Exception(f"Failed to get channel info: {e}")
     
     def deploy_chaincode(self, chaincode_name, chaincode_path, channel_name='ibnchannel',

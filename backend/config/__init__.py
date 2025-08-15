@@ -1,6 +1,7 @@
 import os
 import secrets
 from dotenv import load_dotenv
+from datetime import timedelta
 from pathlib import Path
 
 # Load default .env then override with .env.local (if present) BEFORE reading envs
@@ -12,7 +13,8 @@ class Config:
     # Security Configuration - No default fallbacks for production
     SECRET_KEY = os.getenv('SECRET_KEY')
     JWT_SECRET_KEY = os.getenv('JWT_SECRET_KEY')
-    JWT_ACCESS_TOKEN_EXPIRES = int(os.getenv('JWT_ACCESS_TOKEN_EXPIRES', 3600))
+    # flask-jwt-extended chấp nhận timedelta; dùng timedelta để tránh cách giải thích khác nhau giữa phiên bản
+    JWT_ACCESS_TOKEN_EXPIRES = timedelta(seconds=int(os.getenv('JWT_ACCESS_TOKEN_EXPIRES', 3600)))
 
     # Database Configuration
     MONGODB_URI = os.getenv('MONGODB_URI')

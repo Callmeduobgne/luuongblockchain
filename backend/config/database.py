@@ -1,5 +1,6 @@
 from pymongo import MongoClient
 from flask import current_app
+import time
 
 class Database:
     client = None
@@ -7,41 +8,52 @@ class Database:
     
     @staticmethod
     def initialize():
-        try:
-            mongodb_uri = current_app.config['MONGODB_URI']
-            use_real_db = current_app.config.get('USE_REAL_DATABASE', 'false').lower() == 'true'
+        max_retries = 3
+        retry_delay = 2
+        
+        for attempt in range(max_retries):
+            try:
+                mongodb_uri = current_app.config['MONGODB_URI']
+                use_real_db = current_app.config.get('USE_REAL_DATABASE', 'false').lower() == 'true'
 
-            print(f"Connecting to MongoDB: {mongodb_uri}")
-            print(f"Use real database: {use_real_db}")
+                print(f"🔄 Connecting to MongoDB (attempt {attempt + 1}/{max_retries}): {mongodb_uri}")
+                print(f"Use real database: {use_real_db}")
 
-            Database.client = MongoClient(mongodb_uri, serverSelectionTimeoutMS=5000)
-            # Extract database name from URI
-            if '/' in mongodb_uri:
-                db_name = mongodb_uri.split('/')[-1]
-                if '?' in db_name:
-                    db_name = db_name.split('?')[0]
-            else:
-                db_name = 'ibn'  # fallback
-            Database.db = Database.client[db_name]
+                Database.client = MongoClient(mongodb_uri, serverSelectionTimeoutMS=5000)
+                # Extract database name from URI
+                if '/' in mongodb_uri:
+                    db_name = mongodb_uri.split('/')[-1]
+                    if '?' in db_name:
+                        db_name = db_name.split('?')[0]
+                else:
+                    db_name = 'ibn'  # fallback
+                Database.db = Database.client[db_name]
 
-            # Test connection
-            Database.client.admin.command('ping')
-            print("✅ MongoDB connection successful")
+                # Test connection
+                Database.client.admin.command('ping')
+                print("✅ MongoDB connection successful")
 
-            # Create indexes for better performance
-            Database.create_indexes()
+                # Create indexes for better performance
+                Database.create_indexes()
+                return
 
-        except Exception as e:
-            print(f"❌ MongoDB connection failed: {e}")
-            use_real_db = current_app.config.get('USE_REAL_DATABASE', 'false').lower() == 'true'
-
-            if use_real_db:
-                print("Real database required but connection failed. Exiting.")
-                raise e
-            else:
-                print("Running in mock mode without database")
-                Database.client = None
-                Database.db = None
+            except Exception as e:
+                print(f"❌ MongoDB connection failed (attempt {attempt + 1}/{max_retries}): {e}")
+                
+                if attempt == max_retries - 1:  # Last attempt
+                    use_real_db = current_app.config.get('USE_REAL_DATABASE', 'false').lower() == 'true'
+                    
+                    if use_real_db:
+                        print("Real database required but connection failed. Exiting.")
+                        raise e
+                    else:
+                        print("⚠️ Running in mock mode without database")
+                        Database.client = None
+                        Database.db = None
+                        return
+                else:
+                    print(f"⏳ Retrying in {retry_delay} seconds...")
+                    time.sleep(retry_delay)
     
     @staticmethod
     def create_indexes():

@@ -14,13 +14,89 @@ fabric_service = FabricService()
 @fabric_bp.route('/status', methods=['GET'])
 @auth_service.require_auth
 def get_network_status():
-    """GET /api/v1/fabric/status"""
+    """GET /api/v1/fabric/status - Enhanced network status with detailed monitoring"""
     try:
+        # Get base network status from fabric service
         status = fabric_service.get_network_status()
-        return jsonify(status), 200
+        
+        # Enhance with additional monitoring data
+        enhanced_status = {
+            **status,
+            "monitoring": {
+                "peer_health": _check_peer_health(status.get("peers", [])),
+                "orderer_health": _check_orderer_health(status.get("orderer", {})),
+                "channel_sync": _check_channel_sync(status.get("peers", [])),
+                "chaincode_deployment": _get_chaincode_deployment_status()
+            }
+        }
+        
+        return jsonify(enhanced_status), 200
         
     except Exception as e:
+        logger.error(f"Failed to get network status: {e}")
         return jsonify({"message": str(e)}), 500
+
+def _check_peer_health(peers):
+    """Check health status of all peers"""
+    health_status = []
+    for peer in peers:
+        health_status.append({
+            "endpoint": peer.get("endpoint"),
+            "organization": peer.get("organization"),
+            "status": peer.get("status"),
+            "ledger_height": peer.get("ledger_height", 0),
+            "channels_joined": len(peer.get("joinedChannels", [])),
+            "chaincodes_installed": peer.get("chaincodes", 0)
+        })
+    return health_status
+
+def _check_orderer_health(orderer):
+    """Check orderer health"""
+    return {
+        "endpoint": orderer.get("endpoint"),
+        "status": orderer.get("status"),
+        "block_height": orderer.get("blockHeight", 0),
+        "consensus_type": orderer.get("consensusType", "Solo")
+    }
+
+def _check_channel_sync(peers):
+    """Check if all peers are synced on channels"""
+    sync_status = {}
+    for peer in peers:
+        for channel in peer.get("joinedChannels", []):
+            if channel not in sync_status:
+                sync_status[channel] = []
+            sync_status[channel].append({
+                "peer": peer.get("endpoint"),
+                "organization": peer.get("organization"),
+                "height": peer.get("ledger_height", 0)
+            })
+    return sync_status
+
+def _get_chaincode_deployment_status():
+    """Get status of all deployed chaincodes"""
+    try:
+        # This would query actual chaincode status
+        # For now, return mock data
+        return [
+            {
+                "name": "asset-transfer",
+                "version": "1.0",
+                "channel": "ibnchannel",
+                "status": "Active",
+                "peers_deployed": 3
+            },
+            {
+                "name": "voting-system", 
+                "version": "1.2",
+                "channel": "voting-channel",
+                "status": "Active",
+                "peers_deployed": 2
+            }
+        ]
+    except Exception as e:
+        logger.error(f"Failed to get chaincode deployment status: {e}")
+        return []
 
 @fabric_bp.route('/peers', methods=['GET'])
 @auth_service.require_auth

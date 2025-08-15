@@ -39,17 +39,10 @@ export default function AuthWrapper({ children }) {
       console.log('AuthWrapper - User exists:', !!user)
 
       if (!token || !user) {
-        console.log('AuthWrapper - No auth found, redirecting to login')
+        console.log('AuthWrapper - No auth found')
         setLoading(false)
         setIsAuthenticated(false)
-        // Force redirect to login immediately
-        if (pathname !== '/login') {
-          if (typeof window !== 'undefined') {
-            window.location.href = '/login'
-          } else {
-            router.replace('/login')
-          }
-        }
+        // Do NOT redirect here; let higher-level auth logic handle it
         return
       }
 
@@ -64,7 +57,7 @@ export default function AuthWrapper({ children }) {
         localStorage.removeItem('user')
         setIsAuthenticated(false)
         setLoading(false)
-        router.replace('/login')
+  // Allow centralized logout handler to process redirect
       }
     }
 

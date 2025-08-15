@@ -65,7 +65,6 @@ export default function MobileNavigation() {
   const handleLogout = async () => {
     await logout()
     setIsOpen(false)
-    router.push('/login')
   }
 
   return (

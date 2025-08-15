@@ -21,7 +21,7 @@ class WebSocketService {
 
     this.isConnecting = true
     
-    const wsUrl = process.env.NEXT_PUBLIC_WS_URL || 'ws://192.168.1.130:5001'
+  const wsUrl = process.env.NEXT_PUBLIC_WS_URL || 'ws://localhost:5001'
     
     return new Promise((resolve, reject) => {
       try {

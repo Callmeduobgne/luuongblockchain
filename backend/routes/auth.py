@@ -1,7 +1,13 @@
 from flask import Blueprint, request, jsonify, current_app
 from services.auth_service import AuthService
 from services.activity_service import log_user_login, log_user_logout
-from flask_jwt_extended import jwt_required, create_access_token, create_refresh_token, get_jwt_identity
+from flask_jwt_extended import (
+    jwt_required,
+    create_access_token,
+    create_refresh_token,
+    get_jwt_identity,
+    get_jwt
+)
 from utils.limiter import limiter as limiter_instance
 from models.user import User
 from utils.password_validator import PasswordValidator
@@ -155,13 +161,39 @@ def logout():
 @auth_bp.route('/refresh', methods=['POST'])
 @jwt_required(refresh=True)
 def refresh_token():
-    """POST /api/v1/auth/refresh (use refresh token)"""
+    """POST /api/v1/auth/refresh (use refresh token)
+    Rotates both access & refresh tokens (simple rotation without blacklist)."""
     try:
         user_id = get_jwt_identity()
-        new_token = create_access_token(identity=user_id)
-        return jsonify({"success": True, "token": new_token}), 200
+        new_access_token = create_access_token(identity=user_id)
+        new_refresh_token = create_refresh_token(identity=user_id)
+        return jsonify({
+            "success": True,
+            "token": new_access_token,
+            "refresh_token": new_refresh_token
+        }), 200
     except Exception as e:
-        return jsonify({"message": str(e)}), 500
+        return jsonify({"success": False, "message": str(e)}), 500
+
+@auth_bp.route('/token-info', methods=['GET'])
+@jwt_required()
+def token_info():
+    """GET /api/v1/auth/token-info
+    Debug endpoint: returns limited metadata about current access token.
+    NOT for production exposure without proper protection.
+    """
+    try:
+        claims = get_jwt()
+        return jsonify({
+            "success": True,
+            "identity": get_jwt_identity(),
+            "type": claims.get('type'),
+            "fresh": claims.get('fresh', False),
+            "issued_at": claims.get('iat'),
+            "expires": claims.get('exp')
+        }), 200
+    except Exception as e:
+        return jsonify({"success": False, "message": str(e)}), 500
 
 @auth_bp.route('/change-password', methods=['POST'])
 @jwt_required()

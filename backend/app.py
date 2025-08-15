@@ -1,11 +1,12 @@
 import os
 from flask import Flask, jsonify
+from flask import request
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from utils.limiter import limiter as limiter_instance
-from config.config import config
+from config import config  # type: ignore  # (workspace module resolution)
 from config.database import Database
 
 def create_app(config_name='development'):
@@ -26,11 +27,11 @@ def create_app(config_name='development'):
             'http://localhost:3002',
             'http://127.0.0.1:3000',
             'http://127.0.0.1:3001',
-            'http://127.0.0.1:3002',
-            'http://192.168.1.130:3000',
-            'http://192.168.1.130:3001',
-            'http://192.168.1.130:3002'
+            'http://127.0.0.1:3002'
         ]
+        extra_origins = os.getenv('EXTRA_CORS_ORIGINS', '')
+        if extra_origins:
+            origins.extend([o.strip() for o in extra_origins.split(',') if o.strip()])
     CORS(app,
          origins=origins,
          allow_headers=['Content-Type', 'Authorization', 'X-Requested-With'],
@@ -72,13 +73,58 @@ def create_app(config_name='development'):
     app.register_blueprint(analytics_bp, url_prefix='/api/v1/analytics')
     app.register_blueprint(dashboard_bp, url_prefix='/api/v1/dashboard')
     
-    # Health check endpoint
-    @app.route('/health')
+    # Unified error formatting helper
+    def format_error(code: str, message: str, status: int = 400, details=None):
+        return jsonify({
+            "code": code,
+            "message": message,
+            "details": details,
+            "timestamp": __import__('datetime').datetime.utcnow().isoformat() + 'Z'
+        }), status
+
+    @app.errorhandler(400)
+    def handle_400(e):
+        return format_error('BAD_REQUEST', str(getattr(e, 'description', e)))
+
+    @app.errorhandler(401)
+    def handle_401(e):
+        return format_error('UNAUTHORIZED', 'Authentication required', 401)
+
+    @app.errorhandler(403)
+    def handle_403(e):
+        return format_error('FORBIDDEN', 'Access denied', 403)
+
+    @app.errorhandler(404)
+    def handle_404(e):
+        return format_error('NOT_FOUND', 'Resource not found', 404)
+
+    @app.errorhandler(500)
+    def handle_500(e):
+        return format_error('INTERNAL_ERROR', 'Internal server error', 500, details=str(e))
+
+    @app.route('/api/v1/health')
     def health_check():
         return jsonify({
-            "status": "healthy",
-            "service": "IBN Backend API",
-            "version": "1.0.0"
+            "status": "ok",
+            "message": "IBN Backend API is running",
+            "endpoints": {
+                "auth": "/api/v1/auth",
+                "users": "/api/v1/users",
+                "projects": "/api/v1/projects",
+                "channels": "/api/v1/channels",
+                "chaincodes": "/api/v1/chaincodes",
+                "deployments": "/api/v1/chaincodes/deployments/active"
+            }
+        }), 200
+
+    # Active deployments stub endpoint
+    @app.route('/api/v1/chaincodes/deployments/active', methods=['GET'])
+    def get_active_deployments():
+        # In future: query a deployment tracking collection or in-memory state
+        # For now: return empty list with schema placeholder
+        return jsonify({
+            "deployments": [],
+            "poll_interval_ms": 5000
         }), 200
     
     # Root endpoint
@@ -118,15 +164,18 @@ def create_app(config_name='development'):
     
     @jwt.expired_token_loader
     def expired_token_callback(jwt_header, jwt_payload):
-        return jsonify({"message": "Token has expired"}), 401
-    
+        app.logger.warning(f"JWT expired for identity={jwt_payload.get('sub')} exp={jwt_payload.get('exp')}")
+        return jsonify({"message": "Token has expired", "error": "expired"}), 401
+
     @jwt.invalid_token_loader
     def invalid_token_callback(error):
-        return jsonify({"message": "Invalid token"}), 401
-    
+        app.logger.warning(f"Invalid JWT: {error}")
+        return jsonify({"message": "Invalid token", "error": "invalid"}), 401
+
     @jwt.unauthorized_loader
     def missing_token_callback(error):
-        return jsonify({"message": "Authorization token is required"}), 401
+        app.logger.info(f"Missing auth header: {error}")
+        return jsonify({"message": "Authorization token is required", "error": "missing"}), 401
     
     return app
 

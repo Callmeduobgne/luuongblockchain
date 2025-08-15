@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { API_BASE_URL } from '../../../../config/api'
+import { API_BASE_URL } from '@api'
 
 export async function POST(request) {
   try {
@@ -54,7 +54,7 @@ export async function POST(request) {
     }
 
     // Call backend API - REAL DEPLOYMENT
-    const response = await fetch('http://localhost:5001/api/v1/chaincodes/deploy', {
+  const response = await fetch(`${API_BASE_URL}/chaincodes/deploy`, {
       method: 'POST',
       headers: {
         ...(authHeader && { 'Authorization': authHeader })

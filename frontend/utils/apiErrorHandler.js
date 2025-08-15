@@ -229,10 +229,7 @@ export function handleAPIError(error, context = '') {
         break
       case 401:
         userMessage = 'Authentication required. Please log in again.'
-        // Redirect to login
-        setTimeout(() => {
-          window.location.href = '/login'
-        }, 2000)
+        // Centralized handler (AuthContext / api forceLogout) manages redirect
         break
       case 403:
         userMessage = 'Access denied. You don\'t have permission for this action.'

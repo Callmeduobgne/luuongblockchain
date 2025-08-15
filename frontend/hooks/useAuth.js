@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { apiClient } from '../services/api'
 import { useRouter } from 'next/navigation'
 
 export function useAuth() {
@@ -48,14 +49,12 @@ export function useAuth() {
     try {
       const token = localStorage.getItem('authToken')
       
-      // Call logout API
-      await fetch('/api/auth/logout', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        }
-      })
+      // Call logout API (ignore errors)
+      try {
+        if (token) await apiClient.post('/auth/logout', {})
+      } catch (e) {
+        console.warn('Logout request failed (ignored):', e.message)
+      }
     } catch (error) {
       console.error('Logout API error:', error)
     } finally {
@@ -65,13 +64,7 @@ export function useAuth() {
       setUser(null)
       setIsAuthenticated(false)
       
-      // Force redirect
-      router.replace('/login')
-      
-      // Force page reload to clear all state
-      setTimeout(() => {
-        window.location.href = '/login'
-      }, 100)
+  // Centralized redirect handled by AuthContext via event
     }
   }
 

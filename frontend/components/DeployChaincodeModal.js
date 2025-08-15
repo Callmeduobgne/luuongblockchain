@@ -1,64 +1,72 @@
-'use client'
+"use client"
 
 import { useState, useEffect } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
 import { 
   Upload, 
   X, 
-  FileText, 
   CheckCircle, 
   AlertTriangle, 
   Loader2,
   Code2,
-  Network,
-  Settings,
   Play
 } from 'lucide-react'
 import { showSuccess, showError } from '../utils/toast'
+import { chaincodeAPI, apiClient } from '../services/api'
+import { useAuth } from '../contexts/AuthContext'
 
-export default function DeployChaincodeModal({ isOpen, onClose }) {
+export default function DeployChaincodeModal({ isOpen, onClose, onDeployed }) {
   const [step, setStep] = useState(1) // 1: Upload, 2: Configure, 3: Deploy
   const [formData, setFormData] = useState({
     file: null,
     name: '',
     version: '1.0.0',
     description: '',
-    channel: '',
-    language: 'Go',
+    channel: '', // channel_id
+    project: '', // project_id
+    language: 'Go', // UI label
     initRequired: false,
     initArgs: ''
   })
   const [channels, setChannels] = useState([])
+  const [projects, setProjects] = useState([])
+  const [loadingRefs, setLoadingRefs] = useState({ channels: false, projects: false })
   const [isDeploying, setIsDeploying] = useState(false)
   const [deploymentProgress, setDeploymentProgress] = useState(null)
+  const { user } = useAuth() || {}
+  const canDeploy = !!(user?.permissions?.can_deploy_chaincode || user?.permissions?.chaincode_management || (user?.role || '').toLowerCase() === 'admin')
 
   useEffect(() => {
     if (isOpen) {
-      loadChannels()
+      loadRefs()
     }
   }, [isOpen])
 
-  const loadChannels = async () => {
+  const loadRefs = async () => {
+    setLoadingRefs({ channels: true, projects: true })
     try {
-      const token = localStorage.getItem('authToken')
-      const response = await fetch('/api/channels', {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      })
-      
-      if (response.ok) {
-        const data = await response.json()
-        setChannels(data.channels || [])
-      }
-    } catch (error) {
-      console.error('Failed to load channels:', error)
-      // Fallback channels
-      setChannels([
-        { id: 'channel1', name: 'Main Channel' },
-        { id: 'supply-channel', name: 'Supply Chain Channel' },
-        { id: 'finance-channel', name: 'Finance Channel' }
+      const [channelsResp, projectsResp] = await Promise.allSettled([
+        apiClient.get('/channels?limit=100'),
+        apiClient.get('/projects?limit=100')
       ])
+      if (channelsResp.status === 'fulfilled') {
+        setChannels(channelsResp.value.channels || channelsResp.value.data || channelsResp.value || [])
+      } else {
+        setChannels([
+          { id: 'channel1', name: 'Main Channel' },
+          { id: 'supply-channel', name: 'Supply Chain Channel' }
+        ])
+      }
+      if (projectsResp.status === 'fulfilled') {
+        setProjects(projectsResp.value.projects || projectsResp.value.data || projectsResp.value || [])
+      } else {
+        setProjects([
+          { id: 'default-project', name: 'Default Project' }
+        ])
+      }
+    } catch (e) {
+      console.warn('Failed loading refs:', e.message)
+    } finally {
+      setLoadingRefs({ channels: false, projects: false })
     }
   }
 
@@ -88,7 +96,7 @@ export default function DeployChaincodeModal({ isOpen, onClose }) {
       case 1:
         return formData.file !== null
       case 2:
-        return formData.name && formData.version && formData.channel
+  return formData.name && formData.version && formData.channel && formData.project
       default:
         return true
     }
@@ -111,6 +119,10 @@ export default function DeployChaincodeModal({ isOpen, onClose }) {
       showError('Please fill in all required fields')
       return
     }
+    if (!canDeploy) {
+      showError('You do not have permission to deploy chaincode')
+      return
+    }
 
     setIsDeploying(true)
     setStep(3) // Move to deployment step
@@ -121,67 +133,71 @@ export default function DeployChaincodeModal({ isOpen, onClose }) {
       deployFormData.append('name', formData.name)
       deployFormData.append('version', formData.version)
       deployFormData.append('description', formData.description)
-      deployFormData.append('channel', formData.channel)
-      deployFormData.append('language', formData.language)
+      deployFormData.append('channel_id', formData.channel)
+      if (formData.project) deployFormData.append('project_id', formData.project)
+      // Map UI language labels to backend expected codes
+      const languageMap = {
+        'Go': 'golang',
+        'JavaScript': 'javascript',
+        'Java': 'java',
+        'Python': 'python'
+      }
+      deployFormData.append('language', languageMap[formData.language] || formData.language.toLowerCase())
       deployFormData.append('init_required', formData.initRequired)
       if (formData.initArgs) {
         deployFormData.append('init_args', formData.initArgs)
       }
-
-      const token = localStorage.getItem('authToken')
-      const response = await fetch('/api/chaincodes/deploy', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`
-        },
-        body: deployFormData
+      // Start optimistic progress right away
+      setDeploymentProgress({
+        status: 'IN_PROGRESS',
+        steps: [
+          { name: 'Package validation', status: 'IN_PROGRESS' },
+          { name: 'Install on peers', status: 'PENDING' },
+          { name: 'Organization approval', status: 'PENDING' },
+          { name: 'Commit to channel', status: 'PENDING' },
+          { name: 'Initialize chaincode', status: 'PENDING' }
+        ]
       })
 
-      if (response.ok) {
-        const result = await response.json()
-        
-        // Simulate deployment progress
-        setDeploymentProgress({
-          status: 'IN_PROGRESS',
-          steps: [
-            { name: 'Package validation', status: 'COMPLETED' },
-            { name: 'Install on peers', status: 'COMPLETED' },
-            { name: 'Organization approval', status: 'IN_PROGRESS' },
-            { name: 'Commit to channel', status: 'PENDING' },
-            { name: 'Initialize chaincode', status: 'PENDING' }
-          ]
-        })
+  const result = await chaincodeAPI.upload(deployFormData)
 
-        // Simulate completion after 3 seconds
+      // Advance simulated steps (backend currently returns synchronously)
+      const stepsSequence = [
+        'Package validation',
+        'Install on peers',
+        'Organization approval',
+        'Commit to channel',
+        'Initialize chaincode'
+      ]
+      stepsSequence.forEach((name, idx) => {
         setTimeout(() => {
-          setDeploymentProgress({
-            status: 'COMPLETED',
-            steps: [
-              { name: 'Package validation', status: 'COMPLETED' },
-              { name: 'Install on peers', status: 'COMPLETED' },
-              { name: 'Organization approval', status: 'COMPLETED' },
-              { name: 'Commit to channel', status: 'COMPLETED' },
-              { name: 'Initialize chaincode', status: 'COMPLETED' }
-            ]
+          setDeploymentProgress(prev => {
+            if (!prev) return prev
+            const updated = prev.steps.map(s => {
+              if (s.name === name) return { ...s, status: 'COMPLETED' }
+              if (prev.steps.indexOf(s) === idx + 1 && s.status === 'PENDING') {
+                return { ...s, status: 'IN_PROGRESS' }
+              }
+              return s
+            })
+            const allDone = updated.every(s => s.status === 'COMPLETED')
+            return { status: allDone ? 'COMPLETED' : 'IN_PROGRESS', steps: updated }
           })
-          
-          showSuccess(`Chaincode "${formData.name}" deployed successfully!`)
-          
-          // Close modal after 2 seconds
-          setTimeout(() => {
-            handleClose()
-          }, 2000)
-        }, 3000)
+        }, 400 * (idx + 1))
+      })
 
-      } else {
-        const error = await response.json()
-        throw new Error(error.message || 'Deployment failed')
-      }
+      // Finalize
+      setTimeout(() => {
+        showSuccess(`Chaincode "${formData.name}" deployed successfully!`)
+        if (onDeployed) onDeployed(result.chaincode || result)
+        setTimeout(() => handleClose(), 1200)
+      }, 400 * (stepsSequence.length + 1))
     } catch (error) {
-      showError(`Deployment failed: ${error.message}`)
+      const backendMsg = error?.response?.data?.message || error?.response?.message || error?.detail || error?.message || 'Unknown error'
+      showError(`Deployment failed: ${backendMsg}`)
       setDeploymentProgress({
         status: 'FAILED',
-        error: error.message
+        error: backendMsg
       })
     } finally {
       setIsDeploying(false)
@@ -195,8 +211,9 @@ export default function DeployChaincodeModal({ isOpen, onClose }) {
       name: '',
       version: '1.0.0',
       description: '',
-      channel: '',
-      language: 'Go',
+  channel: '',
+  project: '',
+  language: 'Go',
       initRequired: false,
       initArgs: ''
     })
@@ -301,12 +318,36 @@ export default function DeployChaincodeModal({ isOpen, onClose }) {
                   onChange={(e) => handleInputChange('channel', e.target.value)}
                   className="input-dark w-full"
                 >
-                  <option value="">Select Channel</option>
-                  {channels.map(channel => (
-                    <option key={channel.id} value={channel.id}>
-                      {channel.name}
-                    </option>
-                  ))}
+                  <option value="">{loadingRefs.channels ? 'Loading...' : 'Select Channel'}</option>
+                  {channels.map(channel => {
+                    const id = channel.id || channel._id || channel.fabric_channel_id
+                    return (
+                      <option key={id} value={id}>
+                        {channel.name || channel.channel_name || id}
+                      </option>
+                    )
+                  })}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-dark-900 mb-2">
+                  Project *
+                </label>
+                <select
+                  value={formData.project}
+                  onChange={(e) => handleInputChange('project', e.target.value)}
+                  className="input-dark w-full"
+                >
+                  <option value="">{loadingRefs.projects ? 'Loading...' : 'Select Project'}</option>
+                  {projects.map(project => {
+                    const id = project.id || project._id
+                    return (
+                      <option key={id} value={id}>
+                        {project.name || id}
+                      </option>
+                    )
+                  })}
                 </select>
               </div>
 
@@ -480,7 +521,7 @@ export default function DeployChaincodeModal({ isOpen, onClose }) {
                 </div>
                 <div>
                   <h2 className="text-xl font-bold text-dark-900">Deploy New Chaincode</h2>
-                  <p className="text-sm text-dark-600">Step {step} of 3</p>
+                  {canDeploy ? <p className="text-sm text-dark-600">Step {step} of 3</p> : <p className="text-sm text-red-400">Permission required</p>}
                 </div>
               </div>
               <button
@@ -490,33 +531,45 @@ export default function DeployChaincodeModal({ isOpen, onClose }) {
                 <X className="w-5 h-5" />
               </button>
             </div>
-
-            {/* Progress Bar */}
-            <div className="px-6 py-4 border-b border-dark-400">
-              <div className="flex items-center space-x-2">
-                {[1, 2, 3].map((stepNumber) => (
-                  <div key={stepNumber} className="flex items-center">
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium ${
-                      stepNumber <= step 
-                        ? 'bg-gold-400 text-dark-100' 
-                        : 'bg-dark-400 text-dark-600'
-                    }`}>
-                      {stepNumber}
-                    </div>
-                    {stepNumber < 3 && (
-                      <div className={`w-12 h-1 mx-2 ${
-                        stepNumber < step ? 'bg-gold-400' : 'bg-dark-400'
-                      }`} />
-                    )}
+            {canDeploy && (
+              <>
+                {/* Progress Bar */}
+                <div className="px-6 py-4 border-b border-dark-400">
+                  <div className="flex items-center space-x-2">
+                    {[1, 2, 3].map((stepNumber) => (
+                      <div key={stepNumber} className="flex items-center">
+                        <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium ${
+                          stepNumber <= step 
+                            ? 'bg-gold-400 text-dark-100' 
+                            : 'bg-dark-400 text-dark-600'
+                        }`}>
+                          {stepNumber}
+                        </div>
+                        {stepNumber < 3 && (
+                          <div className={`w-12 h-1 mx-2 ${
+                            stepNumber < step ? 'bg-gold-400' : 'bg-dark-400'
+                          }`} />
+                        )}
+                      </div>
+                    ))}
                   </div>
-                ))}
+                </div>
+                {/* Content */}
+                <div className="p-6">
+                  {renderStepContent()}
+                </div>
+              </>
+            )}
+            {!canDeploy && (
+              <div className="p-6">
+                <div className="p-4 rounded-lg border border-red-400/30 bg-red-400/10 text-red-300 text-sm">
+                  You don't have permission to deploy chaincode. Please contact an administrator.
+                </div>
+                <div className="mt-4 flex justify-end">
+                  <button onClick={handleClose} className="btn-primary">Close</button>
+                </div>
               </div>
-            </div>
-
-            {/* Content */}
-            <div className="p-6">
-              {renderStepContent()}
-        </div>
+            )}
       </div>
     </div>
   )

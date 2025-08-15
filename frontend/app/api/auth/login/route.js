@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { API_BASE_URL } from '../../../../config/api'
+import { API_BASE_URL } from '@api'
 
 export async function POST(request) {
   try {
@@ -30,10 +30,10 @@ export async function POST(request) {
     }
 
     const data = await response.json()
-    
     return NextResponse.json({
       message: 'Login successful',
       token: data.token,
+      refresh_token: data.refresh_token,
       user: data.user
     })
 

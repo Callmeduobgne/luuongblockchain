@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { API_BASE_URL } from '../../../../../config/api'
+import { API_BASE_URL } from '@api'
 
 export async function GET(request) {
   try {

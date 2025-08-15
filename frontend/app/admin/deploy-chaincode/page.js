@@ -5,6 +5,10 @@ import { motion } from 'framer-motion'
 import { Upload, Code2, CheckCircle, AlertTriangle } from 'lucide-react'
 import Link from 'next/link'
 import DeployChaincodeModal from '../../../components/DeployChaincodeModal'
+import { apiClient } from '../../../services/api'
+import { Skeleton } from '../../../components/Skeleton'
+import { usePermissions } from '../../../hooks/usePermissions'
+import { useAuth } from '../../../contexts/AuthContext'
 
 export default function DeployChaincodePage() {
   const [showDeployModal, setShowDeployModal] = useState(false)
@@ -15,6 +19,10 @@ export default function DeployChaincodePage() {
     loading: true
   })
   const [activeDeployments, setActiveDeployments] = useState([])
+  const { user } = useAuth() || {}
+  const perms = usePermissions()
+  const canDeploy = perms.canDeploy
+  const [deploymentsLoading, setDeploymentsLoading] = useState(false)
 
   useEffect(() => {
     checkNetworkStatus()
@@ -27,24 +35,14 @@ export default function DeployChaincodePage() {
 
   const checkNetworkStatus = async () => {
     try {
-      const token = localStorage.getItem('authToken')
-      const response = await fetch('/api/network/status', {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
+      const data = await apiClient.get('/network/status')
+      const status = data.status || data // backend may wrap
+      setNetworkStatus({
+        fabricActive: status.fabric_active || status.fabricActive || false,
+        cliReady: status.cli_ready || status.cliReady || false,
+        channelsAvailable: status.channels_count || status.channelsAvailable || 0,
+        loading: false
       })
-
-      if (response.ok) {
-        const status = await response.json()
-        setNetworkStatus({
-          fabricActive: status.fabric_active,
-          cliReady: status.cli_ready,
-          channelsAvailable: status.channels_count,
-          loading: false
-        })
-      } else {
-        setNetworkStatus(prev => ({ ...prev, loading: false }))
-      }
     } catch (error) {
       console.error('Failed to check network status:', error)
       setNetworkStatus(prev => ({ ...prev, loading: false }))
@@ -52,20 +50,14 @@ export default function DeployChaincodePage() {
   }
 
   const checkActiveDeployments = async () => {
+    setDeploymentsLoading(true)
     try {
-      const token = localStorage.getItem('authToken')
-      const response = await fetch('/api/chaincodes/deployments/active', {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      })
-
-      if (response.ok) {
-        const deployments = await response.json()
-        setActiveDeployments(deployments)
-      }
-    } catch (error) {
-      console.error('Failed to check active deployments:', error)
+      const data = await apiClient.get('/chaincodes/deployments/active')
+      setActiveDeployments(data.deployments || [])
+    } catch (e) {
+      console.warn('Active deployments fetch failed:', e.message)
+    } finally {
+      setDeploymentsLoading(false)
     }
   }
 
@@ -150,7 +142,7 @@ export default function DeployChaincodePage() {
       </motion.div>
 
       {/* Active Deployments */}
-      {activeDeployments.length > 0 && (
+      { (deploymentsLoading || activeDeployments.length > 0) && (
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -159,11 +151,26 @@ export default function DeployChaincodePage() {
         >
           <h3 className="text-xl font-bold text-orange-400 mb-4 flex items-center">
             <div className="w-4 h-4 bg-orange-400 rounded-full animate-pulse mr-2"></div>
-            Active Deployments ({activeDeployments.length})
+            Active Deployments {deploymentsLoading ? '(Loading...)' : `(${activeDeployments.length})`}
           </h3>
-
           <div className="space-y-3">
-            {activeDeployments.map((deployment, index) => (
+            {deploymentsLoading && (
+              <div className="space-y-2">
+                {Array.from({ length: 2 }).map((_,i)=>(
+                  <div key={i} className="flex items-center justify-between p-3 bg-dark-300 rounded-lg animate-pulse">
+                    <div className="flex items-center space-x-3 w-full">
+                      <div className="w-8 h-8 bg-dark-400 rounded-lg" />
+                      <div className="flex-1 space-y-2">
+                        <div className="h-3 bg-dark-400 rounded w-1/3" />
+                        <div className="h-3 bg-dark-400 rounded w-1/4" />
+                      </div>
+                      <div className="h-3 bg-dark-400 rounded w-10" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            {!deploymentsLoading && activeDeployments.map((deployment, index) => (
               <div key={index} className="flex items-center justify-between p-3 bg-dark-300 rounded-lg">
                 <div className="flex items-center space-x-3">
                   <div className="w-8 h-8 bg-orange-400 rounded-lg flex items-center justify-center">
@@ -212,14 +219,14 @@ export default function DeployChaincodePage() {
             </p>
             <button
               onClick={() => setShowDeployModal(true)}
-              disabled={!networkStatus.fabricActive || !networkStatus.cliReady || networkStatus.loading}
+              disabled={!canDeploy || !networkStatus.fabricActive || !networkStatus.cliReady || networkStatus.loading}
               className={`w-full transition-all duration-200 ${
-                networkStatus.fabricActive && networkStatus.cliReady && !networkStatus.loading
+                canDeploy && networkStatus.fabricActive && networkStatus.cliReady && !networkStatus.loading
                   ? 'btn-primary'
                   : 'bg-gray-600 text-gray-400 cursor-not-allowed'
               }`}
             >
-              {networkStatus.loading
+              { !canDeploy ? 'No Permission' : networkStatus.loading
                 ? 'Checking Network...'
                 : !networkStatus.fabricActive
                   ? 'Network Inactive'
@@ -248,27 +255,29 @@ export default function DeployChaincodePage() {
             </p>
             <button
               onClick={() => setShowDeployModal(true)}
-              disabled={!networkStatus.fabricActive || !networkStatus.cliReady || networkStatus.loading}
+              disabled={!canDeploy || !networkStatus.fabricActive || !networkStatus.cliReady || networkStatus.loading}
               className={`w-full transition-all duration-200 ${
-                networkStatus.fabricActive && networkStatus.cliReady && !networkStatus.loading
+                canDeploy && networkStatus.fabricActive && networkStatus.cliReady && !networkStatus.loading
                   ? 'btn-secondary'
                   : 'bg-gray-600 text-gray-400 cursor-not-allowed border border-gray-600'
               }`}
             >
-              {networkStatus.loading
-                ? 'Checking Network...'
-                : !networkStatus.fabricActive
-                  ? 'Network Inactive'
-                  : !networkStatus.cliReady
-                    ? 'CLI Not Ready'
-                    : 'Advanced Configuration'
+              {!canDeploy
+                ? 'No Permission'
+                : networkStatus.loading
+                  ? 'Checking Network...'
+                  : !networkStatus.fabricActive
+                    ? 'Network Inactive'
+                    : !networkStatus.cliReady
+                      ? 'CLI Not Ready'
+                      : 'Advanced Configuration'
               }
             </button>
           </div>
         </motion.div>
-      </div>
 
-      {/* Pre-deployment Checklist */}
+      </div>{/* end grid */}
+
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -388,10 +397,11 @@ export default function DeployChaincodePage() {
       </motion.div>
 
       {/* Deploy Modal */}
-      {showDeployModal && (
+  {showDeployModal && canDeploy && (
         <DeployChaincodeModal
           isOpen={showDeployModal}
           onClose={() => setShowDeployModal(false)}
+          onDeployed={() => setShowDeployModal(false)}
         />
       )}
     </div>

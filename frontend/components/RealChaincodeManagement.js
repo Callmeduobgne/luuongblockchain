@@ -18,6 +18,10 @@ import {
 } from 'lucide-react'
 import { showSuccess, showError, showPromiseToast } from '../utils/toast'
 import DeployChaincodeModal from './DeployChaincodeModal'
+import { chaincodeAPI } from '../services/api'
+import { usePermissions } from '../hooks/usePermissions'
+import RequirePermission from './RequirePermission'
+import ChaincodeListSkeleton from './ChaincodeListSkeleton'
 
 
 const statusConfig = {
@@ -57,6 +61,8 @@ export default function RealChaincodeManagement() {
   const [loading, setLoading] = useState(true)
   const [actionLoading, setActionLoading] = useState({})
   const [showDeployModal, setShowDeployModal] = useState(false)
+  const perms = usePermissions()
+  const canDeploy = perms.canDeploy
 
   console.log('📊 Current state - showDeployModal:', showDeployModal)
 
@@ -67,57 +73,13 @@ export default function RealChaincodeManagement() {
   const loadChaincodes = async () => {
     try {
       setLoading(true)
-      const token = localStorage.getItem('authToken')
-      const response = await fetch('/api/chaincodes', {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        }
-      })
-
-      if (response.ok) {
-        const data = await response.json()
-        setChaincodes(data.chaincodes || [])
+      const data = await chaincodeAPI.getChaincodes({ limit: 50 })
+      if (Array.isArray(data.chaincodes)) {
+        setChaincodes(data.chaincodes)
+      } else if (Array.isArray(data)) {
+        setChaincodes(data)
       } else {
-        // Fallback to mock data
-        setChaincodes([
-          {
-            id: 1,
-            name: 'asset-transfer',
-            version: '1.0.0',
-            deployment_status: 'Deployed',
-            channel_name: 'channel1',
-            deployed_at: '2024-01-15 10:30:00',
-            language: 'Go',
-            description: 'Basic asset transfer chaincode for managing digital assets',
-            transaction_id: 'tx_123456',
-            block_number: 1234
-          },
-          {
-            id: 2,
-            name: 'supply-chain',
-            version: '2.1.0',
-            deployment_status: 'Running',
-            channel_name: 'supply-channel',
-            deployed_at: '2024-01-14 14:45:00',
-            language: 'JavaScript',
-            description: 'Supply chain management with tracking capabilities',
-            transaction_id: 'tx_789012',
-            block_number: 2345
-          },
-          {
-            id: 3,
-            name: 'voting-system',
-            version: '1.2.0',
-            deployment_status: 'Stopped',
-            channel_name: 'voting-channel',
-            deployed_at: '2024-01-13 09:15:00',
-            language: 'Java',
-            description: 'Secure voting system with privacy features',
-            transaction_id: 'tx_345678',
-            block_number: 3456
-          }
-        ])
+        setChaincodes([])
       }
     } catch (error) {
       await showError('Failed to load chaincodes')
@@ -127,71 +89,46 @@ export default function RealChaincodeManagement() {
     }
   }
 
-  const handleDeploy = async (chaincodeId) => {
+  const handleRedeploy = async (chaincodeId, currentVersion, language) => {
+    if (!canDeploy) {
+      showError('No permission to deploy')
+      return
+    }
     try {
       setActionLoading(prev => ({ ...prev, [chaincodeId]: 'deploying' }))
-      
-      const token = localStorage.getItem('authToken')
-      const response = await showPromiseToast(
-        fetch(`/api/chaincodes/${chaincodeId}/deploy`, {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            version: '1.0',
-            language: 'javascript'
-          })
-        }),
+      await showPromiseToast(
+        chaincodeAPI.redeploy(chaincodeId, { version: currentVersion, language }),
         {
-          loading: 'Deploying chaincode to Fabric network...',
-          success: 'Chaincode deployed successfully to blockchain!',
-          error: 'Failed to deploy chaincode'
+          loading: 'Redeploying chaincode to Fabric network...',
+          success: 'Chaincode redeployed successfully!',
+          error: 'Failed to redeploy chaincode'
         }
       )
-
-      if (response.ok) {
-        await loadChaincodes() // Reload chaincodes
-      }
+      await loadChaincodes()
     } catch (error) {
-      await showError('Failed to deploy chaincode')
-      console.error('Error deploying chaincode:', error)
+      await showError('Failed to redeploy chaincode')
+      console.error('Error redeploying chaincode:', error)
     } finally {
       setActionLoading(prev => ({ ...prev, [chaincodeId]: null }))
     }
   }
 
-  const handleUpgrade = async (chaincodeId, currentVersion) => {
+  const handleUpgrade = async (chaincodeId, currentVersion, language='javascript') => {
     try {
       setActionLoading(prev => ({ ...prev, [chaincodeId]: 'upgrading' }))
       
       // Generate new version
       const versionParts = currentVersion.split('.')
       const newVersion = `${versionParts[0]}.${parseInt(versionParts[1]) + 1}.0`
-      
-      const token = localStorage.getItem('authToken')
-      const response = await showPromiseToast(
-        fetch(`/api/chaincodes/${chaincodeId}/upgrade`, {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            new_version: newVersion
-          })
-        }),
+      await showPromiseToast(
+        chaincodeAPI.redeploy(chaincodeId, { version: newVersion, language }),
         {
           loading: `Upgrading chaincode to v${newVersion}...`,
           success: `Chaincode upgraded to v${newVersion} on blockchain!`,
           error: 'Failed to upgrade chaincode'
         }
       )
-
-      if (response.ok) {
-        await loadChaincodes() // Reload chaincodes
-      }
+      await loadChaincodes()
     } catch (error) {
       await showError('Failed to upgrade chaincode')
       console.error('Error upgrading chaincode:', error)
@@ -203,31 +140,15 @@ export default function RealChaincodeManagement() {
   const handleInvoke = async (chaincodeId, chaincodeName) => {
     try {
       setActionLoading(prev => ({ ...prev, [chaincodeId]: 'invoking' }))
-      
-      const token = localStorage.getItem('authToken')
-      const response = await showPromiseToast(
-        fetch(`/api/chaincodes/${chaincodeId}/invoke`, {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            function_name: 'GetAllAssets',
-            args: []
-          })
-        }),
+      const result = await showPromiseToast(
+        chaincodeAPI.invoke(chaincodeId, { function_name: 'GetAllAssets', args: [] }),
         {
           loading: `Invoking ${chaincodeName} function...`,
           success: `Function executed successfully on blockchain!`,
           error: 'Failed to invoke chaincode function'
         }
       )
-
-      if (response.ok) {
-        const result = await response.json()
-        console.log('Invoke result:', result)
-      }
+      console.log('Invoke result:', result)
     } catch (error) {
       await showError('Failed to invoke chaincode')
       console.error('Error invoking chaincode:', error)
@@ -291,16 +212,18 @@ export default function RealChaincodeManagement() {
               <p className="text-sm text-green-400 mt-1">✅ Ready for deployment</p>
             </div>
           </div>
-          <button
-            onClick={() => {
-              console.log('🚀 Deploy New Chaincode clicked!')
-              setShowDeployModal(true)
-            }}
-            className="btn-primary flex items-center space-x-2"
-          >
-            <Upload className="w-5 h-5" />
-            <span>Deploy New Chaincode</span>
-          </button>
+          <RequirePermission anyOf={["can_deploy_chaincode","chaincode_management"]} hide>
+            <button
+              onClick={() => {
+                console.log('🚀 Deploy New Chaincode clicked!')
+                setShowDeployModal(true)
+              }}
+              className="btn-primary flex items-center space-x-2"
+            >
+              <Upload className="w-5 h-5" />
+              <span>Deploy New Chaincode</span>
+            </button>
+          </RequirePermission>
         </div>
       </motion.div>
 
@@ -340,18 +263,7 @@ export default function RealChaincodeManagement() {
         className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6"
       >
         {loading ? (
-          // Loading skeleton
-          Array.from({ length: 3 }).map((_, index) => (
-            <div key={index} className="card-dark animate-pulse">
-              <div className="h-4 bg-dark-400 rounded w-3/4 mb-4"></div>
-              <div className="h-3 bg-dark-400 rounded w-1/2 mb-2"></div>
-              <div className="h-3 bg-dark-400 rounded w-2/3 mb-4"></div>
-              <div className="flex space-x-2">
-                <div className="h-8 bg-dark-400 rounded w-20"></div>
-                <div className="h-8 bg-dark-400 rounded w-20"></div>
-              </div>
-            </div>
-          ))
+          <ChaincodeListSkeleton count={3} />
         ) : (
           chaincodes.map((chaincode, index) => {
             const StatusIcon = statusConfig[chaincode.deployment_status]?.icon || Clock
@@ -417,12 +329,12 @@ export default function RealChaincodeManagement() {
                 <p className="text-sm text-dark-600 mb-4">{chaincode.description}</p>
 
                 {/* Action Buttons */}
-                <div className="flex space-x-2">
+        <div className="flex space-x-2">
                   <motion.button
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
-                    onClick={() => handleDeploy(chaincode.id)}
-                    disabled={isLoading}
+                    onClick={() => handleRedeploy(chaincode.id, chaincode.version, chaincode.language?.toLowerCase())}
+          disabled={isLoading || !canDeploy}
                     className="btn-secondary flex-1 text-sm"
                   >
                     {isLoading === 'deploying' ? (
@@ -430,14 +342,14 @@ export default function RealChaincodeManagement() {
                     ) : (
                       <Play className="w-4 h-4 mr-1" />
                     )}
-                    Deploy
+                    Redeploy
                   </motion.button>
 
                   <motion.button
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
-                    onClick={() => handleUpgrade(chaincode.id, chaincode.version)}
-                    disabled={isLoading}
+                    onClick={() => handleUpgrade(chaincode.id, chaincode.version, chaincode.language?.toLowerCase())}
+                    disabled={isLoading || !canDeploy}
                     className="btn-secondary flex-1 text-sm"
                   >
                     {isLoading === 'upgrading' ? (
@@ -452,7 +364,7 @@ export default function RealChaincodeManagement() {
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
                     onClick={() => handleInvoke(chaincode.id, chaincode.name)}
-                    disabled={isLoading}
+                    disabled={isLoading || !perms.has('can_invoke_chaincode') && !perms.isAdmin}
                     className="btn-primary flex-1 text-sm"
                   >
                     {isLoading === 'invoking' ? (
@@ -470,73 +382,12 @@ export default function RealChaincodeManagement() {
       </motion.div>
 
       {/* Deploy Chaincode Modal */}
-      {showDeployModal && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.95 }}
-            className="bg-dark-200 border border-dark-400 rounded-xl p-6 max-w-md w-full shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between mb-6">
-              <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 bg-gradient-gold rounded-lg flex items-center justify-center">
-                  <Upload className="w-5 h-5 text-dark-100" />
-                </div>
-                <h3 className="text-xl font-bold gradient-text">Deploy Chaincode</h3>
-              </div>
-              <button
-                onClick={() => setShowDeployModal(false)}
-                className="text-dark-600 hover:text-dark-900 transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="space-y-4 mb-6">
-              <p className="text-dark-700">
-                Upload and deploy smart contracts to the Hyperledger Fabric network.
-              </p>
-
-              <div className="bg-dark-300 border border-dark-400 rounded-lg p-4">
-                <h4 className="font-semibold text-white mb-2">Deployment Features:</h4>
-                <ul className="text-sm text-dark-700 space-y-1">
-                  <li>• File upload for chaincode package (.tar.gz)</li>
-                  <li>• Chaincode name and version configuration</li>
-                  <li>• Channel and language selection</li>
-                  <li>• Real-time deployment progress</li>
-                  <li>• Integration with Hyperledger Fabric network</li>
-                </ul>
-              </div>
-
-              <div className="flex items-center space-x-2 text-green-400">
-                <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
-                <span className="text-sm">Fabric Network Ready</span>
-              </div>
-            </div>
-
-            <div className="flex justify-end space-x-3">
-              <button
-                onClick={() => setShowDeployModal(false)}
-                className="btn-secondary"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => {
-                  console.log('🚀 Opening real deployment modal...')
-                  setShowDeployModal(false)
-                  // Here we would open the real DeployChaincodeModal
-                  alert('Real deployment modal would open here!')
-                }}
-                className="btn-primary"
-              >
-                Continue to Deploy
-              </button>
-            </div>
-          </motion.div>
-        </div>
+      {showDeployModal && canDeploy && (
+        <DeployChaincodeModal
+          isOpen={showDeployModal}
+          onClose={() => setShowDeployModal(false)}
+          onDeployed={() => { setShowDeployModal(false); loadChaincodes() }}
+        />
       )}
     </div>
   )

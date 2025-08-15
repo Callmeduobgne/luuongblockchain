@@ -1,6 +1,8 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import RequirePermission from './RequirePermission'
+import { usePermissions } from '../hooks/usePermissions'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   BarChart,
@@ -35,12 +37,13 @@ import {
   CheckCircle
 } from 'lucide-react'
 import { apiCall } from '../utils/apiErrorHandler'
-import { API_BASE_URL } from '../config/api'
+import { API_BASE_URL } from '@api'
 import { downloadJSON } from '../utils/downloadHelper'
 
 const COLORS = ['#F59E0B', '#3B82F6', '#10B981', '#EF4444', '#8B5CF6', '#F97316']
 
 export default function Analytics() {
+  const perms = usePermissions()
   const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState('overview')
   const [dateRange, setDateRange] = useState('30')
@@ -154,6 +157,17 @@ export default function Analytics() {
     } catch (error) {
       console.error('Failed to export data:', error)
     }
+  }
+
+  if (!perms.canViewAnalytics) {
+    return (
+      <div className="p-6">
+        <div className="card-dark p-6 text-center border border-red-500/30">
+          <h2 className="text-xl font-semibold text-red-400 mb-2">Permission Required</h2>
+          <p className="text-dark-600 text-sm">You don't have permission to view analytics.</p>
+        </div>
+      </div>
+    )
   }
 
   if (loading) {

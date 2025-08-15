@@ -16,7 +16,8 @@ import {
   ChevronRight,
   Sparkles,
   LogOut,
-  Shield
+  Shield,
+  Activity
 } from 'lucide-react'
 import { showSuccess } from '../utils/toast'
 import { useAuth } from '../contexts/AuthContext'
@@ -52,6 +53,12 @@ const sidebarItems = [
     icon: Network,
     label: 'Blockchain Channels',
     href: '/admin/channels',
+    permission: PERMISSIONS.VIEW_CHANNELS
+  },
+  {
+    icon: Activity,
+    label: 'Network Monitoring',
+    href: '/admin/network',
     permission: PERMISSIONS.VIEW_CHANNELS
   },
   {

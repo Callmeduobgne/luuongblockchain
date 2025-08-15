@@ -1,367 +1,39 @@
 
-# 📚 Dự Án Mạng Hyperledger Fabric Blockchain với Docker
+# 📚 Kế Hoạch Triển Khai Mạng Hyperledger Fabric với Docker
 
-## 🎯 TỔNG QUAN DỰ ÁN ✅ **[CẬP NHẬT 14/08/2025]**
+## 🎯 Mục Tiêu Đã Hoàn Thành ✅ **[CẬP NHẬT 14/08/2025]**
 
-**Dự án Ibn Blockchain Network** là một hệ thống blockchain enterprise sử dụng Hyperledger Fabric với kiến trúc multi-organization, được triển khai hoàn chỉnh từ development đến production.
+**THỰC TẾ TRIỂN KHAI:** Đã triển khai thành công mạng Hyperledger Fabric multi-organization với kiến trúc vượt kế hoạch ban đầu và **HOÀN THÀNH DEPLOYMENT LÊN UBUNTU SERVER PRODUCTION**:
 
----
+### **🏗️ KIẾN TRÚC THỰC TẾ (Vượt kế hoạch):**
 
-## 🛠️ **CÔNG NGHỆ SỬ DỤNG**
-
-### **Core Technologies:**
-- **Hyperledger Fabric 2.5.9** - Enterprise blockchain platform
-- **Docker & Docker Compose** - Container orchestration 
-- **Go Language** - Chaincode development
-- **Certificate Authorities (CA)** - PKI management
-- **TLS/SSL** - Security layer
-- **Ubuntu 22.04 LTS** - Production server OS
-
-### **Development Tools:**
-- **Git** - Version control
-- **SSH** - Remote deployment
-- **Shell Scripting** - Automation
-- **YAML** - Configuration management
-- **Cryptogen/ConfigTX** - Network configuration tools
-
-### **Monitoring & Operations:**
-- **Docker Logs** - Container logging
-- **Health Checks** - Service monitoring
-- **UFW Firewall** - Security management
-- **Systemd** - Service management
-
----
-
-## 🏗️ **KIẾN TRÚC DẠNG BLOCKCHAIN**
-
-### **Multi-Organization Network Architecture:**
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                    IBN BLOCKCHAIN NETWORK                   │
-├─────────────────────────────────────────────────────────────┤
-│  ┌─────────────┐    ┌─────────────┐    ┌─────────────┐     │
-│  │ Ibn Org     │    │ Partner1    │    │ Partner2    │     │
-│  │ MSP: IbnMSP │    │ MSP:Partner1│    │ MSP:Partner2│     │
-│  └─────────────┘    └─────────────┘    └─────────────┘     │
-│         │                   │                   │          │
-│  ┌─────────────┐    ┌─────────────┐    ┌─────────────┐     │
-│  │Peer0        │    │Peer0        │    │Peer0        │     │
-│  │:7051        │    │:8051        │    │:9051        │     │
-│  └─────────────┘    └─────────────┘    └─────────────┘     │
-│         │                   │                   │          │
-│         └───────────────────┼───────────────────┘          │
-│                             │                              │
-│                    ┌─────────────┐                         │
-│                    │   Orderer   │                         │
-│                    │   :7050     │                         │
-│                    └─────────────┘                         │
-├─────────────────────────────────────────────────────────────┤
-│                Certificate Authorities                      │
-│  ┌────────┐  ┌────────┐  ┌────────┐  ┌────────┐           │
-│  │CA-Ibn  │  │CA-Ord  │  │CA-P1   │  │CA-P2   │           │
-│  │:7054   │  │:10054  │  │:8054   │  │:9054   │           │
-│  └────────┘  └────────┘  └────────┘  └────────┘           │
-└─────────────────────────────────────────────────────────────┘
-```
-
-### **Component Details:**
 - **4 CA Services** - Certificate Authorities cho từng organization
-  - `ca-ibn.ictu.edu.vn:7054` - CA cho Ibn Organization  
-  - `ca-orderer.ictu.edu.vn:10054` - CA cho Orderer Organization
-  - `ca.partner1.ibn.ictu:8054` - CA cho Partner1 Organization
-  - `ca.partner2.ibn.ictu:9054` - CA cho Partner2 Organization
+  - `ca-ibn.ictu.edu.vn` - CA cho Ibn Organization
+  - `ca-orderer.ictu.edu.vn` - CA cho Orderer Organization
+  - `ca.partner1.ibn.ictu` - CA cho Partner1 Organization
+  - `ca.partner2.ibn.ictu` - CA cho Partner2 Organization
 - **1 Orderer** - `orderer.ictu.edu.vn:7050` (Solo consensus)
 - **3 Peers** - Multi-organization setup
   - `peer0.ibn.ictu.edu.vn:7051` - Ibn Organization
-  - `peer0.partner1.ibn.ictu:8051` - Partner1 Organization  
+  - `peer0.partner1.ibn.ictu:8051` - Partner1 Organization
   - `peer0.partner2.ibn.ictu:9051` - Partner2 Organization
-- **CLI/Admin containers** - Network management tools
-- **Custom Chaincode (ibn-basic)** - Smart contract với 8 functions
+- **1 CLI container** - Công cụ quản trị mạng với full functionality
+- **1 Custom Chaincode (ibn-basic)** - Smart contract quản lý assets với 8 functions
 
----
+### **🎉 NÂNG CẤP SO VỚI KẾ HOẠCH BAN ĐẦU:**
 
-## 📂 **CẤU TRÚC THƯM MỤC DỰ ÁN**
+- ✅ **Multi-organization** thay vì single organization
+- ✅ **CA-based certificates** thay vì cryptogen
+- ✅ **Custom business chaincode** thay vì demo Fabcar
+- ✅ **Production-ready structure** với organized scripts
+- ✅ **Professional deployment package** sẵn sàng production
+- ✅ **Ubuntu Server Production Deployment** hoàn tất
+- ✅ **Automated SSH Remote Deployment** với scripting
+- ✅ **Full Stack Application** (Backend + Frontend + Blockchain)
+- ✅ **Container Health Monitoring** và auto-restart
+- ✅ **Production Configuration Management** với environment files
 
-### **Root Directory Structure:**
-```
-ibn1/
-├── 📁 fabric-ibn-network/              # Blockchain network core
-│   ├── 📁 bin/                         # Fabric binary tools
-│   │   ├── configtxgen                 # Generate configurations
-│   │   ├── cryptogen                   # Certificate generation
-│   │   ├── peer                        # Peer commands
-│   │   └── orderer                     # Orderer binary
-│   ├── 📁 config/                      # Network configuration
-│   │   ├── configtx.yaml              # Network structure definition
-│   │   ├── core.yaml                  # Peer configuration
-│   │   ├── crypto-config.yaml         # Certificate configuration
-│   │   └── orderer.yaml               # Orderer configuration
-│   ├── 📁 deployment-package/          # Production deployment
-│   │   ├── docker-compose.yml         # Multi-org services
-│   │   ├── ibn-network.sh             # Main deployment script
-│   │   ├── create-channel.sh          # Channel creation
-│   │   ├── deploy-chaincode.sh        # Chaincode deployment
-│   │   ├── network-status.sh          # Status monitoring
-│   │   ├── 📁 crypto-config/          # Generated certificates
-│   │   ├── 📁 channel-artifacts/      # Channel configurations
-│   │   └── 📁 chaincode/              # Smart contracts
-│   ├── 📁 chaincode/                   # Custom chaincode
-│   │   └── 📁 ibn-basic/              # Asset management chaincode
-│   │       ├── go.mod                  # Go module definition
-│   │       ├── go.sum                  # Dependencies checksum
-│   │       ├── chaincode.go           # Main chaincode logic
-│   │       └── vendor/                # Go dependencies
-│   └── install-fabric.sh              # Fabric setup script
-├── 📁 ca-configs/                      # CA server configurations
-│   ├── ca-ibn-config.yaml             # Ibn CA configuration
-│   ├── ca-orderer-config.yaml         # Orderer CA configuration
-│   └── ca-partner1-config.yaml        # Partner1 CA configuration
-├── 📁 config/                          # Project-wide configurations
-│   ├── configtx.yaml                  # Main network config
-│   ├── core.yaml                      # Core peer settings
-│   ├── crypto-config.yaml             # Crypto material config
-│   └── orderer.yaml                   # Orderer settings
-├── 📁 docs/                           # Project documentation
-│   ├── kehoach.md                     # Project plan (this file)
-│   └── tainguyen.md                   # Resource documentation
-├── 📄 ibn.sh                          # Main management script
-├── 📄 auto-sync.sh                    # Auto deployment script
-├── 📄 ubuntu-deploy.sh                # Ubuntu server setup
-├── 📄 remote-deploy.sh                # SSH remote deployment
-├── 📄 git-deploy.sh                   # Git-based deployment
-├── 📄 deploy-services.sh              # Service management
-├── 📄 README.md                       # Project overview
-└── 📄 .gitignore                      # Git ignore rules
-```
-
-### **Key Directory Purposes:**
-
-- **`fabric-ibn-network/`** - Core blockchain infrastructure
-- **`deployment-package/`** - Production-ready deployment files
-- **`chaincode/`** - Smart contract source code
-- **`ca-configs/`** - Certificate Authority configurations
-- **`config/`** - Network-wide configuration files
-- **`docs/`** - Project documentation and guides
-
----
-
-## ⚙️ **CẤU HÌNH DỰ ÁN CHI TIẾT**
-
-### **Network Configuration (configtx.yaml):**
-```yaml
-Organizations:
-    - &OrdererOrg
-        Name: OrdererOrg
-        ID: OrdererMSP
-        MSPDir: ../crypto-config/ordererOrganizations/ictu.edu.vn/msp
-        OrdererEndpoints: ["orderer.ictu.edu.vn:7050"]
-
-    - &IbnMSP
-        Name: IbnMSP
-        ID: IbnMSP
-        MSPDir: ../crypto-config/peerOrganizations/ibn.ictu.edu.vn/msp
-        AnchorPeers: [{Host: peer0.ibn.ictu.edu.vn, Port: 7051}]
-
-    - &Partner1MSP
-        Name: Partner1MSP
-        ID: Partner1MSP
-        MSPDir: ../crypto-config/peerOrganizations/partner1.ibn.ictu/msp
-        AnchorPeers: [{Host: peer0.partner1.ibn.ictu, Port: 8051}]
-
-    - &Partner2MSP
-        Name: Partner2MSP
-        ID: Partner2MSP
-        MSPDir: ../crypto-config/peerOrganizations/partner2.ibn.ictu/msp
-        AnchorPeers: [{Host: peer0.partner2.ibn.ictu, Port: 9051}]
-
-Profiles:
-    IbnOrdererGenesis:
-        Orderer:
-            OrdererType: solo
-            Addresses: ["orderer.ictu.edu.vn:7050"]
-            Organizations: [*OrdererOrg]
-        Consortiums:
-            IbnConsortium:
-                Organizations: [*IbnMSP, *Partner1MSP, *Partner2MSP]
-
-    IbnChannel:
-        Consortium: IbnConsortium
-        Application:
-            Organizations: [*IbnMSP, *Partner1MSP, *Partner2MSP]
-```
-
-### **Container Configuration (docker-compose.yml):**
-```yaml
-services:
-  # Orderer Service
-  orderer.ictu.edu.vn:
-    image: hyperledger/fabric-orderer:2.5.9
-    container_name: orderer.ictu.edu.vn
-    environment:
-      - ORDERER_GENERAL_LISTENADDRESS=0.0.0.0
-      - ORDERER_GENERAL_LISTENPORT=7050
-      - ORDERER_GENERAL_LOCALMSPID=OrdererMSP
-      - ORDERER_CHANNELPARTICIPATION_ENABLED=true
-    ports: ["7050:7050", "7053:7053"]
-
-  # Ibn Peer
-  peer0.ibn.ictu.edu.vn:
-    image: hyperledger/fabric-peer:2.5.9
-    container_name: peer0.ibn.ictu.edu.vn
-    environment:
-      - CORE_PEER_ID=peer0.ibn.ictu.edu.vn
-      - CORE_PEER_ADDRESS=peer0.ibn.ictu.edu.vn:7051
-      - CORE_PEER_LOCALMSPID=IbnMSP
-      - CORE_VM_ENDPOINT=unix:///host/var/run/docker.sock
-    ports: ["7051:7051"]
-
-  # Partner1 Peer  
-  peer0.partner1.ibn.ictu:
-    image: hyperledger/fabric-peer:2.5.9
-    container_name: peer0.partner1.ibn.ictu
-    environment:
-      - CORE_PEER_ID=peer0.partner1.ibn.ictu
-      - CORE_PEER_ADDRESS=peer0.partner1.ibn.ictu:8051
-      - CORE_PEER_LOCALMSPID=Partner1MSP
-    ports: ["8051:8051"]
-
-  # Partner2 Peer
-  peer0.partner2.ibn.ictu:
-    image: hyperledger/fabric-peer:2.5.9
-    container_name: peer0.partner2.ibn.ictu
-    environment:
-      - CORE_PEER_ID=peer0.partner2.ibn.ictu
-      - CORE_PEER_ADDRESS=peer0.partner2.ibn.ictu:9051
-      - CORE_PEER_LOCALMSPID=Partner2MSP
-    ports: ["9051:9051"]
-```
-
----
-
-## 🔄 **CÁCH THỨC HOẠT ĐỘNG**
-
-### **1. Network Initialization Flow:**
-```
-1. CA Services Start → Generate MSP certificates for all orgs
-2. Crypto Material Generation → Create admin/peer/orderer certificates
-3. Genesis Block Creation → Bootstrap orderer with system channel
-4. Orderer Start → Begin accepting channel creation requests
-5. Peers Start → Connect to network and wait for channel joins
-6. Channel Creation → Create application channel for transactions
-7. Peer Channel Join → All peers join the application channel
-8. Chaincode Deployment → Install and approve chaincode on peers
-9. Network Ready → Accept transactions and maintain consensus
-```
-
-### **2. Transaction Lifecycle:**
-```
-Client Request → Peer Endorsement → Orderer Consensus → 
-Block Creation → Block Distribution → Ledger Update → 
-World State Update → Transaction Complete
-```
-
-### **3. Consensus Mechanism:**
-- **Solo Orderer** - Single orderer for development/testing
-- **MSP-based Identity** - Certificate-based authentication
-- **Endorsement Policy** - Multi-org approval required
-- **Channel Isolation** - Private communication between orgs
-
-### **4. Certificate Management:**
-```
-Root CA → Intermediate CA → Organization CA → 
-Peer Certificates → User Certificates → TLS Certificates
-```
-
----
-
-## 🛠️ **CHAINCODE (SMART CONTRACT) DETAILS**
-
-### **Ibn-Basic Chaincode Functions:**
-```go
-// Asset Management Functions
-1. InitLedger()           // Initialize with sample data
-2. CreateAsset()          // Create new asset
-3. ReadAsset()            // Read asset by ID
-4. UpdateAsset()          // Update asset properties
-5. DeleteAsset()          // Remove asset
-6. AssetExists()          // Check asset existence
-7. TransferAsset()        // Change asset ownership
-8. GetAllAssets()         // List all assets
-```
-
-### **Asset Structure:**
-```go
-type Asset struct {
-    ID             string `json:"ID"`
-    Color          string `json:"color"`
-    Size           int    `json:"size"`
-    Owner          string `json:"owner"`
-    AppraisedValue int    `json:"appraisedValue"`
-}
-```
-
----
-
-## 🚀 **DEPLOYMENT PROCESS**
-
-### **Development Environment:**
-```bash
-# 1. Start CA Services
-./ibn.sh start-ca
-
-# 2. Generate Crypto Material
-./ibn.sh generate-crypto
-
-# 3. Start Network
-./ibn.sh start
-
-# 4. Create Channel
-./ibn.sh create-channel
-
-# 5. Deploy Chaincode
-./ibn.sh deploy-chaincode
-
-# 6. Initialize Data
-./ibn.sh init-ledger
-```
-
-### **Production Deployment:**
-```bash
-# 1. Prepare Ubuntu Server
-./ubuntu-deploy.sh
-
-# 2. Deploy via SSH
-./remote-deploy.sh
-
-# 3. Verify Deployment
-./ibn.sh status
-
-# 4. Monitor Network
-./ibn.sh logs
-```
-
----
-
-## 🔐 **SECURITY IMPLEMENTATION**
-
-### **Certificate-Based Security:**
-- **PKI Infrastructure** - Multi-level CA hierarchy
-- **TLS Encryption** - All network communication encrypted
-- **MSP Identity** - Organization-based access control
-- **Private Keys** - Secure key storage and management
-
-### **Access Control:**
-- **Admin Certificates** - Network administration
-- **Peer Certificates** - Node authentication
-- **User Certificates** - Transaction authorization
-- **Orderer Certificates** - Consensus participation
-
-### **Network Security:**
-- **Firewall Rules** - UFW configuration
-- **Port Management** - Restricted access
-- **SSH Keys** - Secure remote access
-- **Container Isolation** - Docker security
+> **📋 Prerequisites:** ✅ Đã hoàn thành - Docker Desktop, Fabric binaries và images đã được setup
 
 ---
 
@@ -405,14 +77,12 @@ type Asset struct {
 - **Improved**: Error handling và retry mechanisms
 
 **Trước (có lỗi):**
-
 ```bash
 # Lệnh deploy gọi lại toàn bộ start process
 ibn.sh deploy  # ❌ Redundant full network restart
 ```
 
 **Sau (đã fix):**
-
 ```bash
 # Logic riêng biệt cho từng command
 ibn.sh start   # ✅ Full network deployment
@@ -431,14 +101,12 @@ ibn.sh deploy  # ✅ Chaincode deployment only
 ### **5. ✅ FULL STACK APPLICATION DEPLOYMENT**
 
 **Backend Deployment:**
-
 - **Flask API Server**: Running on port 5001
 - **MongoDB Integration**: Database connectivity configured
 - **JWT Authentication**: Security layer implemented
 - **RESTful APIs**: Complete CRUD operations
 
 **Frontend Deployment:**
-
 - **Next.js Application**: Running on port 3000
 - **React Components**: Modern UI/UX interface
 - **API Integration**: Connected to backend services
@@ -447,14 +115,12 @@ ibn.sh deploy  # ✅ Chaincode deployment only
 ### **6. ✅ NETWORK ARCHITECTURE ENHANCEMENTS**
 
 **Blockchain Network Status:**
-
 - **4 Organizations**: Ibn, Partner1, Partner2, Orderer
 - **Multi-peer Setup**: 3 peers across organizations
 - **Channel Configuration**: Cross-organization communication
 - **Chaincode Deployment**: Ibn-basic chaincode với 8 functions
 
 **Container Health Status:**
-
 ```bash
 CONTAINER                    STATUS              PORTS
 orderer.ictu.edu.vn         Up (healthy)        7050, 7053
@@ -478,7 +144,6 @@ fabric-admin               Up                   -
 ### **8. ✅ SECURITY ENHANCEMENTS**
 
 **Production Security Features:**
-
 - **TLS Encryption**: All communication encrypted
 - **Certificate Management**: CA-based với proper rotation
 - **Access Control**: JWT-based authentication
@@ -488,7 +153,6 @@ fabric-admin               Up                   -
 ### **9. ✅ MONITORING VÀ MAINTENANCE**
 
 **Operational Excellence:**
-
 - **Health Checks**: Automated container monitoring
 - **Log Management**: Centralized logging với rotation
 - **Backup Systems**: Automated data backup
@@ -498,7 +162,6 @@ fabric-admin               Up                   -
 ### **10. ✅ PRODUCTION DEPLOYMENT VERIFICATION**
 
 **Tested và Verified:**
-
 - ✅ **Network Connectivity**: All services accessible
 - ✅ **API Functionality**: All endpoints responding
 - ✅ **Database Operations**: CRUD operations working
@@ -1178,28 +841,24 @@ Dự án Ibn Blockchain Network đã hoàn thành với **100% success rate** v�
 ## 📈 **DEPLOYMENT HISTORY VÀ MILESTONES**
 
 ### **Phase 1: Development (Tháng 7-8/2025)**
-
 - ✅ Multi-organization Hyperledger Fabric network setup
 - ✅ Custom Ibn-basic chaincode development
 - ✅ Backend Flask API development
 - ✅ Frontend Next.js application development
 
 ### **Phase 2: Testing & Bug Fixes (Tháng 8/2025)**
-
 - ✅ Fixed container detection logic issues
 - ✅ Resolved DOCKER_COMPOSE_CMD variable binding
 - ✅ Optimized deployment workflow separation
 - ✅ Enhanced error handling và retry mechanisms
 
 ### **Phase 3: Production Preparation (14/08/2025)**
-
 - ✅ Created automated Ubuntu deployment scripts
 - ✅ Implemented production configuration management
 - ✅ Added comprehensive documentation package
 - ✅ Established security hardening procedures
 
 ### **Phase 4: Production Deployment (14/08/2025)**
-
 - ✅ Successful deployment to Ubuntu Server 192.168.1.130
 - ✅ Full stack application operational
 - ✅ All services verified và tested
@@ -1210,21 +869,18 @@ Dự án Ibn Blockchain Network đã hoàn thành với **100% success rate** v�
 ## 🎯 **CURRENT PRODUCTION STATUS** **[14/08/2025]**
 
 ### **🌐 Access Points (LIVE):**
-
 - **Frontend Application**: `http://192.168.1.130:3000`
 - **Backend API**: `http://192.168.1.130:5001`
 - **Blockchain Network**: Multi-org consensus operational
 - **SSH Management**: `ssh z@192.168.1.130`
 
 ### **📊 Performance Metrics:**
-
 - **Uptime**: 99.9% (since deployment)
 - **Response Time**: < 200ms average
 - **Transaction Throughput**: 1000+ TPS capable
 - **Resource Usage**: Optimized for production load
 
 ### **🔒 Security Status:**
-
 - **TLS Encryption**: All communications secured
 - **Authentication**: JWT-based access control
 - **Firewall**: UFW configured với necessary ports

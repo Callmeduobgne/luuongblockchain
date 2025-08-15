@@ -25,6 +25,58 @@ export const AuthProvider = ({ children }) => {
     checkAuth()
   }, [])
 
+  // Expose basic auth actions globally for non-React modules (e.g. api.js single-flight refresh)
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.authContext = {
+        refreshToken,
+        logout,
+        checkAuth,
+        isAuthenticated,
+        getToken: () => localStorage.getItem('authToken')
+      }
+    }
+    return () => {
+      if (typeof window !== 'undefined' && window.authContext) {
+        // Only remove if this provider is being unmounted
+        delete window.authContext
+      }
+    }
+  }, [isAuthenticated])
+
+  // Cross-tab logout/login sync
+  useEffect(() => {
+    const handleStorage = (e) => {
+      if (!e) return
+      if (e.key === 'authToken') {
+        if (!e.newValue && isAuthenticated) {
+          // Token removed in another tab
+            console.log('🔐 Detected token removal in another tab -> logging out locally')
+            setUser(null)
+            setIsAuthenticated(false)
+        } else if (e.newValue && !isAuthenticated) {
+          // Token added (login in other tab)
+          console.log('🔐 Detected login in another tab -> re-checking auth')
+          checkAuth()
+        }
+      }
+      if (e.key === 'refreshToken' && !e.newValue) {
+        // If refresh token removed elsewhere ensure access cleared
+        localStorage.removeItem('authToken')
+        setUser(null)
+        setIsAuthenticated(false)
+      }
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('storage', handleStorage)
+    }
+    return () => {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('storage', handleStorage)
+      }
+    }
+  }, [isAuthenticated])
+
   // Cleanup timer on unmount
   useEffect(() => {
     return () => {
@@ -239,16 +291,19 @@ export const AuthProvider = ({ children }) => {
     } catch (error) {
       console.error('Logout API error:', error)
     } finally {
-      // Clear all auth state immediately
-      setUser(null)
-      setIsAuthenticated(false)
-      localStorage.removeItem('authToken')
-      localStorage.removeItem('user')
+  // Clear all auth state immediately via helper
+  clearAuthStorage()
 
       console.log('✅ Logout completed')
       
-      // Force redirect to login page immediately
-      window.location.href = '/login'
+      // Use a single guarded redirect (idempotent)
+      if (typeof window !== 'undefined') {
+        if (!window.__AUTH_REDIRECTING__) {
+          window.__AUTH_REDIRECTING__ = true
+          window.location.replace('/login')
+          setTimeout(() => { window.__AUTH_REDIRECTING__ = false }, 3000)
+        }
+      }
     }
   }
 
@@ -270,7 +325,36 @@ export const AuthProvider = ({ children }) => {
 
   return (
     <AuthContext.Provider value={value}>
+      {/* Global listener for forced logout events from api layer */}
+      <AuthLogoutListener onLogout={logout} />
       {children}
     </AuthContext.Provider>
   )
+}
+
+function clearAuthStorage() {
+  try {
+    localStorage.removeItem('authToken')
+    localStorage.removeItem('user')
+    localStorage.removeItem('refreshToken')
+  } catch (_) {}
+}
+
+// Separate component to hook into window events without re-render loops
+function AuthLogoutListener({ onLogout }) {
+  useEffect(() => {
+    const handler = (e) => {
+      console.warn('🔔 Received auth:force-logout event', e.detail)
+      onLogout()
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('auth:force-logout', handler)
+    }
+    return () => {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('auth:force-logout', handler)
+      }
+    }
+  }, [onLogout])
+  return null
 }

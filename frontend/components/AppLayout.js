@@ -2,10 +2,10 @@
 
 import { useState, useEffect } from 'react'
 import { usePathname } from 'next/navigation'
-import AuthWrapper from './AuthWrapper'
+import RequireAuth from './RequireAuth'
 import Header from './Header'
 import Sidebar from './Sidebar'
-import SessionManager, { SessionDebugger } from './SessionManager'
+// SessionManager removed for simpler auth; re-add if periodic checks needed
 
 export default function AppLayout({ children }) {
   const [activeItem, setActiveItem] = useState('')
@@ -19,6 +19,7 @@ export default function AppLayout({ children }) {
     '/admin/users': 'User Management',
     '/admin/projects': 'Project Groups', 
     '/admin/channels': 'Blockchain Channels',
+    '/admin/network': 'Network Monitoring',
     '/admin/chaincode': 'Chaincode Management',
     '/admin/deploy-chaincode': 'Deploy Chaincode',
     '/admin/permissions': 'Role Permissions',
@@ -33,10 +34,9 @@ export default function AppLayout({ children }) {
   }, [pathname])
 
   return (
-    <AuthWrapper>
+    <RequireAuth>
       <div className="min-h-screen bg-dark-100">
-        <SessionManager />
-        <SessionDebugger />
+  {/* SessionManager removed */}
         
         <Sidebar
           activeItem={activeItem}
@@ -57,6 +57,6 @@ export default function AppLayout({ children }) {
           </main>
         </div>
       </div>
-    </AuthWrapper>
+    </RequireAuth>
   )
 }

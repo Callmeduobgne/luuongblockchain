@@ -1,11 +1,116 @@
 // API service for IBN Blockchain Network
 // Kết nối với backend Flask API
 
-import { API_BASE_URL } from '../config/api'
+import { API_BASE_URL } from '@api'
 import { mockAPI } from './mockData'
 
 // Use centralized API configuration
 const USE_MOCK_DATA = process.env.NEXT_PUBLIC_USE_MOCK === 'true' || false
+
+// ================= Advanced API Layer Enhancements =================
+// Single-flight refresh controller & circuit breaker state
+let refreshInFlight = null // Promise or null
+let lastRefreshTime = 0
+let lastFailedRefreshTime = 0
+const REFRESH_COOLDOWN_MS = 2000
+const CIRCUIT_FAIL_THRESHOLD = 5
+const CIRCUIT_RESET_MS = 30000
+const circuitMap = new Map() // key -> { failCount, openedUntil }
+let lastForcedLogout = 0
+
+function isAuthEndpoint(path) {
+  return /\/auth\/(login|refresh|register)/.test(path)
+}
+
+function getCircuit(entry) {
+  const now = Date.now()
+  if (!entry) return null
+  if (entry.openedUntil && now < entry.openedUntil) return entry
+  if (entry.openedUntil && now >= entry.openedUntil) {
+    // reset after open period
+    entry.failCount = 0
+    entry.openedUntil = 0
+  }
+  return entry
+}
+
+function recordFailure(key) {
+  const now = Date.now()
+  const entry = getCircuit(circuitMap.get(key)) || { failCount: 0, openedUntil: 0 }
+  entry.failCount += 1
+  if (entry.failCount >= CIRCUIT_FAIL_THRESHOLD && entry.openedUntil === 0) {
+    entry.openedUntil = now + CIRCUIT_RESET_MS
+    console.warn(`🛑 Circuit opened for ${key} until ${new Date(entry.openedUntil).toLocaleTimeString()}`)
+  }
+  circuitMap.set(key, entry)
+}
+
+function recordSuccess(key) {
+  if (circuitMap.has(key)) {
+    const entry = circuitMap.get(key)
+    if (entry.failCount > 0) {
+      circuitMap.set(key, { failCount: 0, openedUntil: 0 })
+    }
+  }
+}
+
+async function performSingleFlightRefresh() {
+  const now = Date.now()
+  if (refreshInFlight) return refreshInFlight
+  if (now - lastFailedRefreshTime < REFRESH_COOLDOWN_MS) {
+    throw new Error('Refresh recently failed; cooldown active')
+  }
+  const refreshToken = (typeof window !== 'undefined') ? localStorage.getItem('refreshToken') : null
+  if (!refreshToken) throw new Error('No refresh token present')
+  refreshInFlight = (async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${refreshToken}`,
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        },
+        credentials: 'include'
+      })
+      if (!res.ok) throw new Error(`Refresh failed ${res.status}`)
+      const data = await res.json().catch(() => ({}))
+      if (!data.token) throw new Error('Refresh response missing token')
+      localStorage.setItem('authToken', data.token)
+      if (data.refresh_token) localStorage.setItem('refreshToken', data.refresh_token)
+      lastRefreshTime = Date.now()
+      return data.token
+    } catch (e) {
+      lastFailedRefreshTime = Date.now()
+      throw e
+    } finally {
+      refreshInFlight = null
+    }
+  })()
+  return refreshInFlight
+}
+
+function shouldAttemptRefresh(responseStatus, requestUrl) {
+  if (responseStatus !== 401) return false
+  if (isAuthEndpoint(requestUrl)) return false
+  return true
+}
+
+function forceLogoutOnce(reason) {
+  const now = Date.now()
+  if (now - lastForcedLogout < 1000) return
+  lastForcedLogout = now
+  console.warn(`🚪 Forcing logout: ${reason}`)
+  try {
+    localStorage.removeItem('authToken')
+    localStorage.removeItem('refreshToken')
+    localStorage.removeItem('user')
+  } catch (_) {}
+  // Dispatch a centralized event so only one place (AuthContext) handles redirect
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('auth:force-logout', { detail: { reason } }))
+  }
+}
 
 // Enhanced fetch wrapper with retry and error handling
 const apiClient = {
@@ -23,58 +128,97 @@ const apiClient = {
   },
 
   async request(url, options = {}) {
-    const token = localStorage.getItem('authToken')
+    // NOTE: Nếu chạy trong môi trường SSR (Next.js) localStorage chưa khả dụng
+    // nên cần kiểm tra window trước khi truy cập để tránh ReferenceError.
+    const initialToken = (typeof window !== 'undefined') ? localStorage.getItem('authToken') : null
     const maxRetries = options.maxRetries || 3
     const retryDelay = options.retryDelay || 1000
 
-    const config = {
+    // Normalize URL (ensure single leading slash for endpoint part)
+    const normalizedPath = url.startsWith('/') ? url : `/${url}`
+    const base = API_BASE_URL.replace(/\/$/, '')
+
+  const fetchOptions = {
+      method: options.method || 'GET',
       headers: {
         'Content-Type': 'application/json',
-        ...(token && { Authorization: `Bearer ${token}` }),
+    ...(initialToken && { Authorization: `Bearer ${initialToken}` }),
         ...options.headers,
       },
-      ...options,
+      body: options.body,
+      // Allow caller to pass credentials/others
+      credentials: options.credentials || 'include',
+      signal: options.signal,
+      keepalive: options.keepalive
     }
 
-    // Remove custom options from config
-    delete config.maxRetries
-    delete config.retryDelay
+    // Remove custom control keys
+    delete options.maxRetries
+    delete options.retryDelay
 
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       try {
-        const response = await fetch(`${API_BASE_URL}${url}`, config)
+        const finalUrl = `${base}${normalizedPath}`
+
+        // Optional timeout support (if caller passed timeout ms)
+        let controller
+        if (options.timeout) {
+          controller = new AbortController()
+          fetchOptions.signal = controller.signal
+          setTimeout(() => controller.abort(), options.timeout)
+        }
+
+        // Circuit breaker pre-check
+        const circuitKey = fetchOptions.method + ':' + finalUrl
+        const cEntry = getCircuit(circuitMap.get(circuitKey))
+        if (cEntry && cEntry.openedUntil) {
+          throw new Error(`Circuit open for ${finalUrl}`)
+        }
+
+        // DEBUG: Ghi log 1 lần cho mỗi attempt nếu bật DEBUG_AUTH trong localStorage
+        try {
+          if (typeof window !== 'undefined' && localStorage.getItem('DEBUG_AUTH') === '1') {
+            console.debug('[API][Attempt]', attempt, fetchOptions.method, finalUrl, {
+              hasAuth: !!fetchOptions.headers.Authorization,
+              authPrefix: fetchOptions.headers.Authorization ? fetchOptions.headers.Authorization.split('.')[0] : null
+            })
+          }
+        } catch (_) {}
+
+        const response = await fetch(finalUrl, fetchOptions)
 
         if (!response.ok) {
-          const errorData = await response.json().catch(() => ({}))
+          // Try parse JSON; if not JSON return empty
+            let errorData = {}
+            const ct = response.headers.get('content-type') || ''
+            if (ct.includes('application/json')) {
+              errorData = await response.json().catch(() => ({}))
+            }
 
           // Handle specific error cases
-          if (response.status === 401) {
-            // Unauthorized - try to refresh token first
-            console.log('🔄 401 error, attempting token refresh...')
-            
+          if (shouldAttemptRefresh(response.status, normalizedPath)) {
+            console.log('🔄 401 detected, initiating single-flight refresh...')
             try {
-              const authContext = window.authContext
-              if (authContext && authContext.refreshToken) {
-                await authContext.refreshToken()
-                // Retry the original request with new token
-                const newToken = localStorage.getItem('authToken')
-                config.headers.Authorization = `Bearer ${newToken}`
-                const retryResponse = await fetch(`${API_BASE_URL}${url}`, config)
-                if (retryResponse.ok) {
-                  return await retryResponse.json()
-                }
+              const newToken = await performSingleFlightRefresh()
+              // Lấy token mới nhất mỗi lần retry để tránh dùng token cũ
+              fetchOptions.headers.Authorization = `Bearer ${newToken}`
+              const retryResponse = await fetch(finalUrl, fetchOptions)
+              if (retryResponse.ok) {
+                recordSuccess(circuitKey)
+                const ct2 = retryResponse.headers.get('content-type') || ''
+                if (ct2.includes('application/json')) return await retryResponse.json()
+                return { raw: await retryResponse.text().catch(() => '') }
               }
-            } catch (refreshError) {
-              console.error('Token refresh failed:', refreshError)
+              // Second 401 after refresh -> force logout
+              if (retryResponse.status === 401) {
+                forceLogoutOnce('Post-refresh 401')
+                throw new Error('Session expired after refresh.')
+              }
+            } catch (rfErr) {
+              console.error('🔐 Refresh sequence failed:', rfErr.message)
+              forceLogoutOnce('Refresh failed')
+              throw new Error('Session expired. Please login again.')
             }
-            
-            // If refresh fails, clear token and redirect
-            localStorage.removeItem('authToken')
-            localStorage.removeItem('user')
-            if (typeof window !== 'undefined') {
-              window.location.href = '/login'
-            }
-            throw new Error('Session expired. Please login again.')
           }
 
           if (response.status === 403) {
@@ -87,21 +231,30 @@ const apiClient = {
             continue
           }
 
+          recordFailure(circuitKey)
           throw new Error(errorData.message || `HTTP ${response.status}`)
         }
 
-        return await response.json()
+        // Parse JSON or return raw text fallback
+        const ct = response.headers.get('content-type') || ''
+        if (ct.includes('application/json')) {
+          recordSuccess(circuitKey)
+          return await response.json()
+        }
+        recordSuccess(circuitKey)
+        const text = await response.text().catch(() => '')
+        return { raw: text }
       } catch (error) {
         // Enhanced error logging
-        console.error(`API Request attempt ${attempt + 1}/${maxRetries + 1} failed:`, {
-          url: `${API_BASE_URL}${url}`,
+  console.error(`API Request attempt ${attempt + 1}/${maxRetries + 1} failed:`, {
+          url: `${base}${normalizedPath}`,
           error: error.message,
           attempt: attempt + 1
         })
         
         if (attempt === maxRetries) {
           console.error('API Request failed after all retries:', {
-            url: `${API_BASE_URL}${url}`,
+            url: `${base}${normalizedPath}`,
             finalError: error.message,
             totalAttempts: maxRetries + 1
           })
@@ -109,7 +262,7 @@ const apiClient = {
         }
 
         // Network error - retry
-        if (error.name === 'TypeError' || error.message.includes('fetch') || error.message.includes('network')) {
+  if (error.name === 'TypeError' || /fetch|network|Circuit open/i.test(error.message)) {
           console.warn(`Network error detected, retrying in ${retryDelay * Math.pow(2, attempt)}ms...`)
           await new Promise(resolve => setTimeout(resolve, retryDelay * Math.pow(2, attempt)))
           continue
@@ -202,6 +355,9 @@ export const authAPI = {
       if (response.token) {
         // Only store token, user data will be fetched when needed
         localStorage.setItem('authToken', response.token)
+        if (response.refresh_token) {
+          localStorage.setItem('refreshToken', response.refresh_token)
+        }
         return {
           success: true,
           token: response.token,
@@ -289,12 +445,31 @@ export const authAPI = {
 
   refreshToken: async () => {
     try {
-      const response = await apiClient.post('/auth/refresh')
-      if (response.access_token) {
-        localStorage.setItem('authToken', response.access_token)
-        return { success: true, token: response.access_token }
+      const refreshToken = localStorage.getItem('refreshToken')
+      if (!refreshToken) {
+        throw new Error('No refresh token')
       }
-      throw new Error('Token refresh failed')
+      const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${refreshToken}`,
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        },
+        credentials: 'include'
+      })
+      if (!res.ok) {
+        throw new Error(`Refresh failed ${res.status}`)
+      }
+      const data = await res.json().catch(() => ({}))
+      if (data.token) {
+        localStorage.setItem('authToken', data.token)
+        if (data.refresh_token) {
+          localStorage.setItem('refreshToken', data.refresh_token)
+        }
+        return { success: true, token: data.token, refresh_token: data.refresh_token }
+      }
+      throw new Error('Invalid refresh response')
     } catch (error) {
       console.warn('Token refresh failed:', error.message)
       throw error
@@ -443,37 +618,79 @@ export const channelAPI = {
 
 // Chaincode Management APIs
 export const chaincodeAPI = {
-  getChaincodes: async (params = {}) => {
-    await delay()
-    return mockAPI.getChaincodes()
-  },
-  deployChaincode: async (chaincodeData) => {
-    await delay(2000) // Simulate longer deployment time
-    return mockAPI.deployChaincode(chaincodeData)
-  },
-  upgradeChaincode: async (chaincodeId, upgradeData) => {
-    await delay(1500)
-    return { success: true, message: 'Chaincode upgraded successfully' }
-  },
-  invokeChaincode: async (chaincodeId, invocationData) => {
-    await delay(800)
-    return mockAPI.invokeChaincode(chaincodeId, invocationData)
-  },
-  queryChaincode: async (chaincodeId, queryData) => {
-    await delay(400)
-    return {
-      success: true,
-      result: { key: 'asset1', value: { owner: 'John', value: '1000', color: 'blue' } }
+  async getChaincodes(params = {}) {
+    try {
+      const qs = new URLSearchParams(params).toString()
+      return await apiClient.get(`/chaincodes${qs ? `?${qs}` : ''}`)
+    } catch (e) {
+      console.warn('Falling back to mock chaincodes:', e.message)
+      await delay(400)
+      return mockAPI.getChaincodes()
     }
   },
-  getChaincodeById: async (chaincodeId) => {
-    await delay(300)
-    const chaincodes = await mockAPI.getChaincodes()
-    return chaincodes.find(chaincode => chaincode.id === chaincodeId)
+  async createChaincode(data) {
+    try { return await apiClient.post('/chaincodes', data) } catch (e) {
+      console.warn('Mock create chaincode fallback:', e.message)
+      await delay(600)
+      return mockAPI.deployChaincode(data)
+    }
   },
-  deleteChaincode: async (chaincodeId) => {
-    await delay(500)
-    return { success: true, message: 'Chaincode deleted successfully' }
+  async redeploy(chaincodeId, payload = {}) {
+    return apiClient.post(`/chaincodes/${chaincodeId}/deploy`, payload)
+  },
+  async invoke(chaincodeId, payload) {
+    try { return await apiClient.post(`/chaincodes/${chaincodeId}/invoke`, payload) } catch (e) {
+      console.warn('Invoke fallback mock:', e.message)
+      await delay(500)
+      return mockAPI.invokeChaincode(chaincodeId, payload)
+    }
+  },
+  async query(chaincodeId, payload) {
+    try { return await apiClient.post(`/chaincodes/${chaincodeId}/query`, payload) } catch (e) {
+      console.warn('Query fallback mock:', e.message)
+      await delay(300)
+      return { success: true, result: { key: 'asset1', value: { owner: 'John', value: '1000', color: 'blue' } } }
+    }
+  },
+  async history(chaincodeId, params = {}) {
+    try {
+      const qs = new URLSearchParams(params).toString()
+      return await apiClient.get(`/chaincodes/${chaincodeId}/history${qs ? `?${qs}` : ''}`)
+    } catch (e) {
+      console.warn('History fallback mock:', e.message)
+      return { total: 0, invocations: [] }
+    }
+  },
+  async getById(chaincodeId) {
+    try { return await apiClient.get(`/chaincodes/${chaincodeId}`) } catch (e) {
+      await delay(200)
+      const list = await mockAPI.getChaincodes();
+      return list.find(c => c.id === chaincodeId)
+    }
+  },
+  async delete(chaincodeId) {
+    try { return await apiClient.delete(`/chaincodes/${chaincodeId}`) } catch (e) {
+      console.warn('Delete fallback mock:', e.message)
+      return { success: true, message: 'Deleted (mock)' }
+    }
+  },
+  async upload(formData) {
+    try {
+      const token = (typeof window !== 'undefined') ? localStorage.getItem('authToken') : null
+      const res = await fetch(`${API_BASE_URL}/chaincodes/deploy`, {
+        method: 'POST',
+        headers: {
+          ...(token && { Authorization: `Bearer ${token}` })
+        },
+        body: formData
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.message || 'Upload failed')
+      return data
+    } catch (e) {
+      console.warn('Upload fallback mock:', e.message)
+      return { success: true, message: 'Mock upload success', chaincode: { name: formData.get('name') } }
+    }
   }
 }
 

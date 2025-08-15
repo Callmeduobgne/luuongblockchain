@@ -286,6 +286,14 @@ export async function cachedApiCall(url, options = {}, cacheOptions = {}) {
   }
 
   try {
+    // Normalize URL: if relative, attempt to build from window.location (client-side)
+    if (!/^https?:\/\//i.test(url)) {
+      if (typeof window !== 'undefined') {
+        const origin = window.location.origin.replace(/\/$/, '')
+        url = origin + (url.startsWith('/') ? url : '/' + url)
+      }
+    }
+    
     // Add authentication headers if available
     const token = typeof localStorage !== 'undefined' ? localStorage.getItem('authToken') : null
     const headers = {
@@ -303,7 +311,8 @@ export async function cachedApiCall(url, options = {}, cacheOptions = {}) {
     })
 
     if (!response.ok) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`)
+      console.warn(`⚠️ cachedApiCall non-OK response ${response.status} for ${url}`)
+      throw new Error(`HTTP ${response.status}: ${response.statusText} @ ${url}`)
     }
 
     // Safely parse JSON; handle empty or non-JSON responses gracefully
@@ -334,6 +343,7 @@ export async function cachedApiCall(url, options = {}, cacheOptions = {}) {
     
     return data
   } catch (error) {
+    console.warn('cachedApiCall error:', { url, message: error.message })
     // Check if it's a connection error
     if (error.message === 'Failed to fetch' || error.message.includes('NetworkError')) {
       console.error(`🔌 Connection failed for ${url}`)

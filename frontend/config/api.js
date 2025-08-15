@@ -8,23 +8,25 @@ const getApiBaseUrl = () => {
   // Check if we're in a browser environment
   if (typeof window === 'undefined') {
     // Server-side rendering
-    return process.env.NEXT_PUBLIC_API_URL || 'http://192.168.1.130:5001/api/v1'
+    return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api/v1'
   }
   
   // Client-side
-  // Check for environment variable first
+  // In development, use localhost
+  if (process.env.NODE_ENV === 'development') {
+    return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api/v1'
+  }
+  
+  // In production, use configured URL or detect server IP
   const configuredUrl = process.env.NEXT_PUBLIC_API_URL
   if (configuredUrl) {
     return configuredUrl
   }
   
-  // Development: use SSH server instead of localhost
-  if (process.env.NODE_ENV === 'development') {
-    return 'http://192.168.1.130:5001/api/v1'
-  }
-  
-  // Production: use SSH server as default
-  return 'http://192.168.1.130:5001/api/v1'
+  // Fallback: use current host with backend port
+  const protocol = window.location.protocol
+  const hostname = window.location.hostname
+  return `${protocol}//${hostname}:5001/api/v1`
 }
 
 export const API_BASE_URL = getApiBaseUrl()
@@ -37,19 +39,20 @@ export const API_ENDPOINTS = {
     register: '/auth/register',
     logout: '/auth/logout',
     refresh: '/auth/refresh',
-    profile: '/auth/me'
+  profile: '/auth/me'
   },
   
   // Dashboard endpoints
   dashboard: {
-    stats: '/dashboard/stats',
-    health: '/dashboard/system/health',
-    metrics: '/dashboard/network/metrics',
-    recent: '/dashboard/activity/recent',
-    // Use Analytics API versions (public and consistent shape)
-    userStats: '/analytics/user-stats',
-    activityStats: '/analytics/activity-stats',
-    systemPerformance: '/analytics/system-performance'
+    stats: '/dashboard/stats',                 // public stats (no auth)
+    health: '/dashboard/system/health',        // system health
+    recentActivities: '/dashboard/recent-activities',
+    userStats: '/dashboard/user-stats',        // secured via auth decorator
+    projectStats: '/dashboard/project-stats',  // secured
+    // analytics sub-paths actually under /dashboard/analytics/* in backend
+    userActivity: '/dashboard/analytics/user-activity',
+    systemPerformance: '/dashboard/analytics/system-performance',
+    channelMetrics: '/dashboard/analytics/channel-metrics'
   },
   
   // Projects endpoints
@@ -78,15 +81,20 @@ export const API_ENDPOINTS = {
     get: (id) => `/chaincodes/${id}`,
     update: (id) => `/chaincodes/${id}`,
     delete: (id) => `/chaincodes/${id}`,
-    deploy: (id) => `/chaincodes/${id}/deploy`
+  redeploy: (id) => `/chaincodes/${id}/deploy`,
+  invoke: (id) => `/chaincodes/${id}/invoke`,
+  query: (id) => `/chaincodes/${id}/query`,
+  history: (id) => `/chaincodes/${id}/history`,
+  upload: '/chaincodes/deploy'
   },
   
   // Analytics endpoints
   analytics: {
-    overview: '/analytics/overview',
-    transactions: '/analytics/transactions',
+    dashboard: '/analytics/dashboard',     // requires can_view_analytics
+    metrics: '/analytics/metrics',         // network metrics
+    activities: '/analytics/activities',   // recent activities (auth)
     performance: '/analytics/performance',
-    usage: '/analytics/usage'
+    reports: '/analytics/reports'
   }
 }
 

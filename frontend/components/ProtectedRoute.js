@@ -21,8 +21,7 @@ export default function ProtectedRoute({ children, requirePermissions = [], requ
     if (!mounted) return
     
     if (!loading && !isAuthenticated) {
-      console.log('🚫 Not authenticated, redirecting to login')
-      router.push('/login')
+      console.log('🚫 Not authenticated (ProtectedRoute)')
       return
     }
     
