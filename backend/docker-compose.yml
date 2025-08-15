@@ -7,8 +7,8 @@ services:
     environment:
       - FLASK_ENV=production
       - MONGODB_URI=${MONGODB_URI}
-      - SECRET_KEY=${SECRET_KEY}
-      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
+  - SECRET_KEY=${SECRET_KEY}
+  - JWT_SECRET_KEY=${JWT_SECRET_KEY}
       - FABRIC_NETWORK_PATH=/fabric-network
     depends_on:
       - mongodb
