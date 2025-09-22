@@ -1,0 +1,57 @@
+version: '3.8'
+
+services:
+  # Backend - Build từ source (kết nối MongoDB Atlas)
+  backend:
+    build:
+      context: ./ibn1/backend
+      dockerfile: Dockerfile
+    container_name: ibn-backend
+    ports:
+      - "5001:5001"
+    environment:
+      - MONGODB_URI=${MONGODB_URI:-mongodb+srv://callmeduongne:Callmenam1@luong.efq8mjx.mongodb.net/ibn}
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3001,http://127.0.0.1:3001}
+      - PORT=${PORT:-5001}
+      - SKIP_FABRIC_INIT=0
+      - FABRIC_NETWORK_PATH=/app
+      # override when your CLI container name is different
+      - FABRIC_CLI_CONTAINER=${FABRIC_CLI_CONTAINER:-cli}
+    networks:
+      - ibn-network
+      # Join your Fabric external network (update name if different)
+      - fabric-net
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /mnt/d/luong/ibn1/fabric-ibn-network/deployment-package:/app/deployment-package
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5001/api/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Frontend - Build từ source
+  frontend:
+    build:
+      context: ./ibn1/frontend
+      dockerfile: Dockerfile
+    container_name: ibn-frontend
+    ports:
+      - "3001:3001"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:5001/api/v1
+      - PORT=3001
+      - HOST=0.0.0.0
+    command: sh -c "npm run build && npm run start:server"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - ibn-network
+
+networks:
+  ibn-network:
+  fabric-net:
+    external:
+      name: fabric-ibn-network_fabric-network
