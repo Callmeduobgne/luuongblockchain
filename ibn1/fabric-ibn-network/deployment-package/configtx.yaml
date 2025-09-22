@@ -1,0 +1,257 @@
+##############################################
+# IBN Fabric Network ConfigTX (Fixed Header) #
+# NOTE: Removed malformed Capabilities block  #
+##############################################
+
+# Organization definitions
+
+Organizations:
+  - &OrdererOrg
+      Name: OrdererOrg
+      ID: OrdererMSP
+      MSPDir: crypto-config/ordererOrganizations/ictu.edu.vn/msp
+      Policies:
+          Readers:
+              Type: Signature
+              Rule: "OR('OrdererMSP.member')"
+          Writers:
+              Type: Signature
+              Rule: "OR('OrdererMSP.member')"
+          Admins:
+              Type: Signature
+              Rule: "OR('OrdererMSP.admin')"
+
+  - &IbnOrg
+      Name: IbnMSP
+      ID: IbnMSP
+      MSPDir: crypto-config/peerOrganizations/ibn.ictu.edu.vn/msp
+      Policies:
+          Readers:
+              Type: Signature
+              Rule: "OR('IbnMSP.admin', 'IbnMSP.peer', 'IbnMSP.client')"
+          Writers:
+              Type: Signature
+              Rule: "OR('IbnMSP.admin', 'IbnMSP.client')"
+          Admins:
+              Type: Signature
+              Rule: "OR('IbnMSP.admin')"
+          Endorsement:
+              Type: Signature
+              Rule: "OR('IbnMSP.peer')"
+      AnchorPeers:
+          - Host: peer0.ibn.ictu.edu.vn
+            Port: 7051
+
+  - &Partner1Org
+      Name: Partner1MSP
+      ID: Partner1MSP
+      MSPDir: crypto-config/peerOrganizations/partner1.ibn.ictu/msp
+      Policies:
+          Readers:
+              Type: Signature
+              Rule: "OR('Partner1MSP.admin', 'Partner1MSP.peer', 'Partner1MSP.client')"
+          Writers:
+              Type: Signature
+              Rule: "OR('Partner1MSP.admin', 'Partner1MSP.client')"
+          Admins:
+              Type: Signature
+              Rule: "OR('Partner1MSP.admin')"
+          Endorsement:
+              Type: Signature
+              Rule: "OR('Partner1MSP.peer')"
+      AnchorPeers:
+          - Host: peer0.partner1.ibn.ictu
+            Port: 8051
+
+  - &Partner2Org
+      Name: Partner2MSP
+      ID: Partner2MSP
+      MSPDir: crypto-config/peerOrganizations/partner2.ibn.ictu/msp
+      Policies:
+          Readers:
+              Type: Signature
+              Rule: "OR('Partner2MSP.admin', 'Partner2MSP.peer', 'Partner2MSP.client')"
+          Writers:
+              Type: Signature
+              Rule: "OR('Partner2MSP.admin', 'Partner2MSP.client')"
+          Admins:
+              Type: Signature
+              Rule: "OR('Partner2MSP.admin')"
+          Endorsement:
+              Type: Signature
+              Rule: "OR('Partner2MSP.peer')"
+      AnchorPeers:
+          - Host: peer0.partner2.ibn.ictu
+            Port: 9051
+
+# Capabilities (Fabric 2.5.x)
+Capabilities:
+    Channel: &ChannelCapabilities
+        V2_0: true
+    Orderer: &OrdererCapabilities
+        V2_0: true
+    Application: &ApplicationCapabilities
+        V2_0: true
+
+Application: &ApplicationDefaults
+    ACLs:
+        _lifecycle/CommitChaincodeDefinition: /Channel/Application/Writers
+        _lifecycle/QueryChaincodeDefinition: /Channel/Application/Readers
+        _lifecycle/QueryNamespaceDefinitions: /Channel/Application/Readers
+        cscc/GetConfigBlock: /Channel/Application/Readers
+        cscc/GetConfigTree: /Channel/Application/Readers
+        cscc/SimulateConfigTreeUpdate: /Channel/Application/Writers
+        qscc/GetChainInfo: /Channel/Application/Readers
+        qscc/GetBlockByNumber: /Channel/Application/Readers
+        qscc/GetBlockByHash: /Channel/Application/Readers
+        qscc/GetTransactionByID: /Channel/Application/Readers
+        qscc/GetBlockByTxID: /Channel/Application/Readers
+    Organizations:
+    Policies:
+        Readers:
+            Type: ImplicitMeta
+            Rule: "ANY Readers"
+        Writers:
+            Type: ImplicitMeta
+            Rule: "ANY Writers"
+        Admins:
+            Type: ImplicitMeta 
+            Rule: "MAJORITY Admins"
+        LifecycleEndorsement:
+            Type: ImplicitMeta
+            Rule: "MAJORITY Endorsement"
+        Endorsement:
+            Type: ImplicitMeta
+            Rule: "MAJORITY Endorsement"
+    Capabilities:
+        <<: *ApplicationCapabilities
+
+Orderer: &OrdererDefaults
+    OrdererType: etcdraft
+    Addresses:
+        - orderer.ictu.edu.vn:7050
+    EtcdRaft:
+        Consenters:
+            - Host: orderer.ictu.edu.vn
+              Port: 7050
+              ClientTLSCert: crypto-config/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/tls/server.crt
+              ServerTLSCert: crypto-config/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/tls/server.crt
+        Options:
+            TickInterval: 500ms
+            ElectionTick: 10
+            HeartbeatTick: 1
+            MaxInflightBlocks: 5
+            SnapshotIntervalSize: 16777216
+    BatchTimeout: 2s
+    BatchSize:
+        MaxMessageCount: 10
+        AbsoluteMaxBytes: 99 MB
+        PreferredMaxBytes: 512 KB
+    Organizations:
+    Policies:
+        Readers:
+            Type: ImplicitMeta
+            Rule: "ANY Readers"
+        Writers:
+            Type: ImplicitMeta
+            Rule: "ANY Writers"
+        Admins:
+            Type: ImplicitMeta
+            Rule: "MAJORITY Admins"
+        BlockValidation:
+            Type: ImplicitMeta
+            Rule: "ANY Writers"
+    Capabilities:
+        <<: *OrdererCapabilities
+
+Channel: &ChannelDefaults
+    Policies:
+        Readers:
+            Type: ImplicitMeta
+            Rule: "ANY Readers"
+        Writers:
+            Type: ImplicitMeta
+            Rule: "ANY Writers"
+        Admins:
+            Type: ImplicitMeta
+            Rule: "MAJORITY Admins"
+    Capabilities:
+        <<: *ChannelCapabilities
+
+# Define consortium for channel creation - Required in Fabric 2.x
+# System channels are required in Fabric 2.5.9
+
+Profiles:
+    # System channel genesis profile - Required for Fabric 2.5.9
+    IbnOrdererGenesis:
+        <<: *ChannelDefaults
+        Orderer:
+            <<: *OrdererDefaults
+            Organizations:
+                - *OrdererOrg
+            Capabilities:
+                <<: *OrdererCapabilities
+        Consortiums:
+            SampleConsortium:
+                Organizations:
+                    - *IbnOrg
+                    - *Partner1Org
+                    - *Partner2Org
+    
+    IbnChannel:
+        Consortium: SampleConsortium
+        <<: *ChannelDefaults
+        Application:
+            <<: *ApplicationDefaults
+            Organizations:
+                - *IbnOrg
+                - *Partner1Org
+                - *Partner2Org
+            Capabilities:
+                <<: *ApplicationCapabilities
+
+    # Temporary profile with only working organizations
+    TwoOrgChannel:
+        Consortium: SampleConsortium
+        <<: *ChannelDefaults
+        Application:
+            <<: *ApplicationDefaults
+            Organizations:
+                - *IbnOrg
+                - *Partner1Org
+            Capabilities:
+                <<: *ApplicationCapabilities
+
+    # Special profile for Channel Participation API - Genesis block with orderer
+    IbnChannelGenesis:
+        <<: *ChannelDefaults
+        Orderer:
+            <<: *OrdererDefaults
+            Organizations:
+                - *OrdererOrg
+            Capabilities:
+                <<: *OrdererCapabilities
+        Application:
+            <<: *ApplicationDefaults
+            Organizations:
+                - *IbnOrg
+                - *Partner1Org
+                - *Partner2Org
+            Capabilities:
+                <<: *ApplicationCapabilities
+
+    # Minimal profile for Channel Participation API
+    IbnChannelMinimal:
+        <<: *ChannelDefaults
+        Orderer:
+            <<: *OrdererDefaults
+            Organizations:
+                - *OrdererOrg
+            Capabilities:
+                <<: *OrdererCapabilities
+        Application:
+            <<: *ApplicationDefaults
+            Organizations:
+                - *IbnOrg
+            Capabilities:
+                <<: *ApplicationCapabilities

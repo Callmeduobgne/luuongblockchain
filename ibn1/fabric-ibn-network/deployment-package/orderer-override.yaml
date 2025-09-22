@@ -1,0 +1,29 @@
+General:
+  ListenAddress: 0.0.0.0
+  ListenPort: 7050
+  BootstrapMethod: none
+  LocalMSPID: OrdererMSP
+  LocalMSPDir: /var/hyperledger/orderer/msp
+  TLS:
+    Enabled: true
+    PrivateKey: /var/hyperledger/orderer/tls/server.key
+    Certificate: /var/hyperledger/orderer/tls/server.crt
+    RootCAs:
+      - /var/hyperledger/orderer/tls/ca.crt
+
+FileLedger:
+  Location: /var/hyperledger/production/orderer
+
+ChannelParticipation:
+  Enabled: true
+  MaxRequestBodySize: 1073741824  # 1GB
+
+Admin:
+  ListenAddress: 0.0.0.0:7053
+  TLS:
+    Enabled: true
+    Certificate: /var/hyperledger/orderer/tls/server.crt
+    PrivateKey: /var/hyperledger/orderer/tls/server.key
+    ClientAuthRequired: true
+    ClientRootCAs:
+      - /var/hyperledger/orderer/tls/ca.crt

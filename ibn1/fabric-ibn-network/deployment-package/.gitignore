@@ -1,0 +1,29 @@
+# Fabric generated files
+crypto-config/
+crypto-config-cryptogen/
+channel-artifacts/*.block
+channel-artifacts/*.tx
+*.tar.gz
+*.tgz
+
+# Temporary configuration files
+Admin.TLS.ClientAuthRequired
+Channel
+Cluster
+General.*
+Kafka.*
+Orderer
+Setting
+Starting
+The
+Unknown
+Creating
+Endorser
+Generating
+Loaded
+Loading
+Successfully
+Writing
+
+# Docker volumes and logs
+*.log

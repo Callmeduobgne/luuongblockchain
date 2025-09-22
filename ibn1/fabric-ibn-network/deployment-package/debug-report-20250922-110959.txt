@@ -1,0 +1,45 @@
+=== IBN Network Debug Report ===
+Generated: Mon Sep 22 11:09:59 +07 2025
+Script: ./ibn-network.sh
+Working Directory: /mnt/d/luong/ibn1/fabric-ibn-network/deployment-package
+
+=== Environment ===
+OS: Linux DESKTOP-0JTQQCN 6.6.87.2-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Thu Jun  5 18:30:46 UTC 2025 x86_64 x86_64 x86_64 GNU/Linux
+Docker Version: Docker version 28.4.0, build d8eb465
+Docker Compose: Docker Compose version v2.39.2
+
+=== Network Status ===
+Running Containers:
+NAMES               STATUS                       PORTS
+ibn-frontend        Up 6 minutes                 0.0.0.0:3001->3001/tcp, [::]:3001->3001/tcp
+ibn-backend         Up 7 minutes (healthy)       0.0.0.0:5001->5001/tcp, [::]:5001->5001/tcp
+backend-mongodb-1   Up About an hour (healthy)   127.0.0.1:27018->27017/tcp
+
+=== Docker Networks ===
+NETWORK ID     NAME                                DRIVER    SCOPE
+6c070b35c97b   backend_ibn-network                 bridge    local
+7d940efa7449   bridge                              bridge    local
+b09016259e39   fabric-ibn-network_fabric-network   bridge    local
+c17bda5fe2a1   host                                host      local
+93d10711a92f   luong_ibn-network                   bridge    local
+320d4b558693   none                                null      local
+
+=== Files Status ===
+Config files:
+-rwxrwxrwx 1 pc1 pc1  7924 Sep 18 09:02 configtx.yaml
+-rwxrwxrwx 1 pc1 pc1   506 Sep 18 09:02 crypto-config.yaml
+-rwxrwxrwx 1 pc1 pc1 11853 Sep 18 08:43 docker-compose.yml
+-rwxrwxrwx 1 pc1 pc1  1572 Sep 18 09:02 ibn-config-production.env
+-rwxrwxrwx 1 pc1 pc1  1406 Sep 19 08:26 ibn-config.env
+-rwxrwxrwx 1 pc1 pc1   749 Sep 18 09:02 orderer-override.yaml
+-rwxrwxrwx 1 pc1 pc1   804 Sep 18 09:02 orderer.yaml
+
+Crypto materials:
+-rwxrwxrwx 1 pc1 pc1 506 Sep 18 09:02 crypto-config.yaml
+
+Channel artifacts:
+No channel artifacts found
+
+=== Recent Logs ===
+Last 20 lines of ibn-network.log:
+Mon Sep 22 11:09:59 +07 2025: ERROR - Line 1975: return (Exit: 1)
