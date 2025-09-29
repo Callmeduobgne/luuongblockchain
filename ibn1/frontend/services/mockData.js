@@ -7,9 +7,16 @@ export const mockAuth = {
     id: 1,
     name: 'Admin User',
     email: 'admin@ibn.com',
-    role: 'Administrator',
+    role: 'admin',
     avatar: 'AU',
-    lastLogin: '2 hours ago'
+    lastLogin: '2 hours ago',
+    permissions: {
+      can_view_analytics: true,
+      can_create_channel: true,
+      can_deploy_chaincode: true,
+      can_manage_users: true,
+      can_manage_projects: true
+    }
   },
   isAuthenticated: true
 }

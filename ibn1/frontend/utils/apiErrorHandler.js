@@ -95,19 +95,17 @@ export async function apiCall(url, options = {}, retryOptions = {}) {
       const controller = new AbortController()
       const timeoutId = setTimeout(() => controller.abort(), timeout)
       
-      // Add authentication headers if available
-      const token = typeof localStorage !== 'undefined' ? localStorage.getItem('authToken') : null
+      // With HttpOnly cookies, no need for Authorization header
       const headers = {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
-        ...(token && { 'Authorization': `Bearer ${token}` }),
         ...options.headers
       }
 
       const response = await fetch(url, {
         ...options,
         headers,
-        credentials: 'omit',
+        credentials: 'include', // Include HttpOnly cookies
         signal: controller.signal
       })
       

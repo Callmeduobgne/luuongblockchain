@@ -105,7 +105,7 @@ export default function NetworkOverview() {
           : (healthData.chaincodes?.list || []),
         block_height: 0,
         fabric_sdk: {
-          status: healthData.sdk?.client_initialized ? 'connected' : 'disconnected',
+          status: (healthData.sdk?.client_initialized || healthData.network?.running) ? 'connected' : 'disconnected',
           version: '2.2.0'
         },
         crypto_materials: healthData.crypto_materials

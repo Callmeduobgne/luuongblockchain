@@ -98,7 +98,12 @@ class User:
                         "project_management": True,
                         "channel_management": True,
                         "chaincode_management": True,
-                        "system_admin": True
+                        "system_admin": True,
+                        "can_view_analytics": True,
+                        "can_create_channel": True,
+                        "can_deploy_chaincode": True,
+                        "can_manage_users": True,
+                        "can_manage_projects": True
                     }
                 }
             return None
@@ -126,7 +131,12 @@ class User:
                         "project_management": True,
                         "channel_management": True,
                         "chaincode_management": True,
-                        "system_admin": True
+                        "system_admin": True,
+                        "can_view_analytics": True,
+                        "can_create_channel": True,
+                        "can_deploy_chaincode": True,
+                        "can_manage_users": True,
+                        "can_manage_projects": True
                     }
                 }
             return None
@@ -159,7 +169,14 @@ class User:
                     "role": "admin",
                     "status": "Active",
                     "avatar": "AU",
-                    "last_login": "2 hours ago"
+                    "last_login": "2 hours ago",
+                    "permissions": {
+                        "can_view_analytics": True,
+                        "can_create_channel": True,
+                        "can_deploy_chaincode": True,
+                        "can_manage_users": True,
+                        "can_manage_projects": True
+                    }
                 },
                 {
                     "id": "mock_dev_id",
@@ -168,7 +185,14 @@ class User:
                     "role": "developer",
                     "status": "Active",
                     "avatar": "DU",
-                    "last_login": "5 minutes ago"
+                    "last_login": "5 minutes ago",
+                    "permissions": {
+                        "can_view_analytics": False,
+                        "can_create_channel": False,
+                        "can_deploy_chaincode": True,
+                        "can_manage_users": False,
+                        "can_manage_projects": False
+                    }
                 },
                 {
                     "id": "mock_leader_id",
@@ -177,7 +201,14 @@ class User:
                     "role": "leader",
                     "status": "Active",
                     "avatar": "TL",
-                    "last_login": "1 hour ago"
+                    "last_login": "1 hour ago",
+                    "permissions": {
+                        "can_view_analytics": True,
+                        "can_create_channel": True,
+                        "can_deploy_chaincode": False,
+                        "can_manage_users": False,
+                        "can_manage_projects": True
+                    }
                 }
             ]
 

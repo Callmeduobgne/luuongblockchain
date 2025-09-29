@@ -1,7 +1,24 @@
-version: '3.8'
 
 services:
-  # Backend - Build từ source (kết nối MongoDB Atlas)
+  # Redis with production security
+  redis:
+    image: redis:7-alpine
+    container_name: ibn-redis
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:-ibn_redis_pass}
+    volumes:
+      - redis_data:/data
+    networks:
+      - ibn-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+
+  # Backend - Production ready with Fabric SDK support
   backend:
     build:
       context: ./ibn1/backend
@@ -10,48 +27,125 @@ services:
     ports:
       - "5001:5001"
     environment:
+      # Production Flask config
+      - FLASK_ENV=${FLASK_ENV:-development}
+      - FLASK_DEBUG=false
+      - SECRET_KEY=${SECRET_KEY:-ibn_production_secret_key_change_me}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:-ibn_jwt_secret_change_me}
+      
+      # Database
       - MONGODB_URI=${MONGODB_URI:-mongodb+srv://callmeduongne:Callmenam1@luong.efq8mjx.mongodb.net/ibn}
-      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3001,http://127.0.0.1:3001}
+      - USE_REAL_DATABASE=true
+      
+      # Redis for rate limiting  
+      - REDIS_URL=redis://:${REDIS_PASSWORD:-ibn_redis_pass}@redis:6379/0
+      
+      # CORS and API
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3001,http://127.0.0.1:3001,https://ibn.local}
       - PORT=${PORT:-5001}
+      
+      # Cookie Security
+      - SECURE_COOKIES=${SECURE_COOKIES:-false}
+      - COOKIE_DOMAIN=${COOKIE_DOMAIN:-localhost}
+      - JWT_REFRESH_TOKEN_EXPIRES=${JWT_REFRESH_TOKEN_EXPIRES:-604800}
+      
+      # Simplified Fabric configuration
       - SKIP_FABRIC_INIT=0
-      - FABRIC_NETWORK_PATH=/app
-      # override when your CLI container name is different
-      - FABRIC_CLI_CONTAINER=${FABRIC_CLI_CONTAINER:-cli}
+      
+      # Performance tuning
+      - GUNICORN_WORKERS=${GUNICORN_WORKERS:-2}
+      - GUNICORN_THREADS=${GUNICORN_THREADS:-2}
+      - GUNICORN_TIMEOUT=${GUNICORN_TIMEOUT:-120}
+      
+      # Protobuf compatibility fix
+      - PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python
+      
+      # Security
+      - ACTIVITY_TTL_DAYS=${ACTIVITY_TTL_DAYS:-180}
+      - SECURITY_LOG_TTL_DAYS=${SECURITY_LOG_TTL_DAYS:-365}
+      - MAX_FAILED_LOGIN_ATTEMPTS=${MAX_FAILED_LOGIN_ATTEMPTS:-5}
+      - ACCOUNT_LOCKOUT_DURATION=${ACCOUNT_LOCKOUT_DURATION:-1800}
+      
     networks:
       - ibn-network
-      # Join your Fabric external network (update name if different)
-      - fabric-net
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      - /mnt/d/luong/ibn1/fabric-ibn-network/deployment-package:/app/deployment-package
+      - backend_logs:/app/logs
+      - ./ibn1/fabric-ibn-network/deployment-package:/app/fabric-network:ro
+      - ./ibn1/fabric-ibn-network/bin:/app/fabric-bin:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+    # Simplified - no special capabilities needed
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:5001/api/v1/health"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 40s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: '0.5'
 
-  # Frontend - Build từ source
+  # Frontend - Production build
   frontend:
     build:
       context: ./ibn1/frontend
-      dockerfile: Dockerfile
+      dockerfile: ${FRONTEND_DOCKERFILE:-Dockerfile}
     container_name: ibn-frontend
     ports:
       - "3001:3001"
     environment:
-      - NEXT_PUBLIC_API_URL=http://localhost:5001/api/v1
+      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:5001/api/v1}
+      - NEXT_PUBLIC_USE_MOCK=false
+      - NEXT_PUBLIC_ENV=${NEXT_PUBLIC_ENV:-production}
       - PORT=3001
       - HOST=0.0.0.0
-    command: sh -c "npm run build && npm run start:server"
+    command: npm run start:server
     depends_on:
       backend:
         condition: service_healthy
     networks:
       - ibn-network
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.25'
+
+  # Monitoring (optional - enable via profile)
+  monitoring:
+    image: prom/prometheus:latest
+    container_name: ibn-monitoring
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--storage.tsdb.retention.time=30d'
+      - '--web.enable-lifecycle'
+    networks:
+      - ibn-network
+    restart: unless-stopped
+    profiles:
+      - monitoring
 
 networks:
   ibn-network:
-  fabric-net:
-    external:
-      name: fabric-ibn-network_fabric-network
+    driver: bridge
+
+volumes:
+  redis_data:
+    driver: local
+  backend_logs:
+    driver: local
+  prometheus_data:
+    driver: local

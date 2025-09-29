@@ -17,7 +17,8 @@ export default function ChannelCreateModal({ isOpen, onClose, onChannelCreated }
     description: '',
     project_id: '',
     organizations: ['IbnMSP'],
-    privacy: 'Private'
+    privacy: 'Private',
+    type: 'standard'  // standard, critical, enterprise
   })
   const [errors, setErrors] = useState({})
   const [isLoading, setIsLoading] = useState(false)
@@ -65,18 +66,50 @@ export default function ChannelCreateModal({ isOpen, onClose, onChannelCreated }
 
     setIsLoading(true)
     try {
-      const newChannel = await channelAPI.createChannel(formData)
-      
-      showSuccess(`Channel "${formData.name}" created successfully!`)
-      
-      if (onChannelCreated) {
-        onChannelCreated(newChannel)
+      // Set type to enterprise to ensure Fabric creation
+      const fabricData = {
+        ...formData,
+        type: 'enterprise' // Force Fabric creation
       }
       
-      handleClose()
+      // Create channel on Fabric blockchain
+      const response = await channelAPI.createFabricChannel(fabricData)
+      
+      if (response.success) {
+        showSuccess(`Channel "${formData.name}" created successfully on Fabric blockchain!`)
+        
+        if (onChannelCreated) {
+          onChannelCreated(response.channel)
+        }
+        
+        handleClose()
+      } else {
+        throw new Error(response.message || 'Failed to create channel on Fabric')
+      }
     } catch (error) {
-      console.error('Create channel error:', error)
-      showError(error.message || 'Failed to create channel')
+      console.error('Create Fabric channel error:', error)
+      
+      // Fallback: try regular channel creation if Fabric fails
+      try {
+        console.log('Falling back to database channel creation...')
+        const fallbackData = {
+          ...formData,
+          type: 'standard'
+        }
+        
+        const newChannel = await channelAPI.createChannel(fallbackData)
+        
+        showSuccess(`Channel "${formData.name}" created in database (Fabric unavailable)`)
+        
+        if (onChannelCreated) {
+          onChannelCreated(newChannel)
+        }
+        
+        handleClose()
+      } catch (fallbackError) {
+        console.error('Fallback channel creation error:', fallbackError)
+        showError(error.message || 'Failed to create channel')
+      }
     } finally {
       setIsLoading(false)
     }
@@ -89,7 +122,8 @@ export default function ChannelCreateModal({ isOpen, onClose, onChannelCreated }
         description: '',
         project_id: '',
         organizations: ['IbnMSP'],
-        privacy: 'Private'
+        privacy: 'Private',
+        type: 'standard'
       })
       setErrors({})
       onClose()
@@ -210,6 +244,33 @@ export default function ChannelCreateModal({ isOpen, onClose, onChannelCreated }
                     <option value="Consortium">Consortium</option>
                   </select>
                 </div>
+              </div>
+
+              {/* Channel Type */}
+              <div className="space-y-2">
+                <label className="block text-sm font-medium text-dark-800">
+                  Channel Type
+                </label>
+                <div className="relative">
+                  <Network className="absolute left-3 top-1/2 transform -translate-y-1/2 text-dark-600 w-4 h-4" />
+                  <select
+                    name="type"
+                    value={formData.type}
+                    onChange={handleChange}
+                    disabled={isLoading}
+                    className="input-dark pl-10"
+                  >
+                    <option value="standard">Standard (Database Only)</option>
+                    <option value="critical">Critical (Try Fabric + Database)</option>
+                    <option value="enterprise">Enterprise (Try Fabric + Database)</option>
+                  </select>
+                </div>
+                <p className="text-xs text-dark-600">
+                  {formData.type === 'standard' 
+                    ? 'Creates channel in database only - Fast and reliable'
+                    : 'Attempts to create on Fabric network, falls back to database if needed'
+                  }
+                </p>
               </div>
 
               {/* Submit Button */}

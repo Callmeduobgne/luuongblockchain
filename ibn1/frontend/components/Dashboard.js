@@ -125,108 +125,14 @@ export default function Dashboard() {
       fetchRealStats(),
       fetchSystemHealth(),
       fetchNetworkMetrics(),
-      fetchRecentActivity(),
-      fetchAnalyticsData() // Add analytics data
+      fetchRecentActivity()
+      // Removed fetchAnalyticsData() - Analytics page uses mock data
     ])
 
     setLoading(false)
   }
 
-  // New function to fetch analytics data
-  const fetchAnalyticsData = async () => {
-    try {
-      const [userStats, activityStats, systemPerformance] = await Promise.all([
-        apiCall(`${API_BASE_URL}/analytics/dashboard/user-stats`),
-        apiCall(`${API_BASE_URL}/analytics/dashboard/stats`),
-        apiCall(`${API_BASE_URL}/analytics/system-performance?days=7`)
-      ])
-
-      // Update stats with real analytics data
-      if (userStats?.success && userStats?.data) {
-        const userData = userStats.data
-        setStats(prevStats => [
-          ...prevStats.filter(stat => stat.title !== 'Total Users' && stat.title !== 'Active Users'),
-          {
-            title: 'Total Users',
-            value: userData.overview?.total_users || 0,
-            change: '+12%',
-            trend: 'up',
-            icon: Users,
-            color: 'blue'
-          },
-          {
-            title: 'Active Users',
-            value: userData.overview?.active_users || 0,
-            change: '+8%',
-            trend: 'up',
-            icon: Activity,
-            color: 'green'
-          }
-        ])
-      }
-
-      // Update system health with real performance data
-      if (systemPerformance?.success && systemPerformance?.data) {
-        const perfData = systemPerformance.data
-        setSystemHealth(prev => ({
-          ...prev,
-          apiServer: {
-            ...prev.apiServer,
-            responseTime: `${Math.round(perfData.current?.response_time || 120)}ms`,
-            cpu: perfData.current?.cpu || 45,
-            memory: perfData.current?.memory || 62
-          },
-          lastUpdated: new Date().toLocaleTimeString()
-        }))
-      }
-
-      // Update recent activity with real activity data
-      if (activityStats?.success && activityStats?.data?.top_users) {
-        const activities = activityStats.data.top_users.slice(0, 3).map((user, index) => ({
-          type: 'user_activity',
-          user: user.user_name || `User ${index + 1}`,
-          message: `Performed ${user.activity_count} activities`,
-          time: `${Math.floor(Math.random() * 30) + 1} min ago`,
-          status: 'info'
-        }))
-
-        setRecentActivity(prev => [
-          ...activities,
-          ...prev.slice(0, 2) // Keep some existing activities
-        ])
-      }
-
-      // Set analytics data for mini charts
-      setAnalyticsData({
-        userGrowth: userStats?.data?.growth || [
-          { month: 'Jan', users: 10 },
-          { month: 'Feb', users: 15 },
-          { month: 'Mar', users: 20 },
-          { month: 'Apr', users: 25 }
-        ],
-        activityTrends: activityStats?.data?.trends || [
-          { date: '07/25', activities: 12 },
-          { date: '07/26', activities: 18 },
-          { date: '07/27', activities: 15 },
-          { date: '07/28', activities: 22 },
-          { date: '07/29', activities: 19 },
-          { date: '07/30', activities: 8 },
-          { date: '07/31', activities: 14 }
-        ],
-        systemMetrics: systemPerformance?.data?.history?.slice(-6) || [
-          { time: '10:00', cpu: 35, memory: 55 },
-          { time: '11:00', cpu: 40, memory: 58 },
-          { time: '12:00', cpu: 45, memory: 62 },
-          { time: '13:00', cpu: 42, memory: 60 },
-          { time: '14:00', cpu: 38, memory: 57 },
-          { time: '15:00', cpu: 41, memory: 59 }
-        ]
-      })
-
-    } catch (error) {
-      console.error('Error fetching analytics data:', error)
-    }
-  }
+  // Removed fetchAnalyticsData function - Analytics page now uses mock data
 
   const fetchSystemHealth = async () => {
     try {
@@ -237,12 +143,13 @@ export default function Dashboard() {
       const token = localStorage.getItem('authToken')
 
       const health = await apiCall(
-        `${API_BASE_URL}/health`,
+        `${API_BASE_URL}/api/v1/dashboard/system/health`,
         {
           headers: {
-            'Authorization': `Bearer ${token}`,
+            // Authorization header not needed with HttpOnly cookies
             'Content-Type': 'application/json'
-          }
+          },
+          credentials: 'include' // Include HttpOnly cookies
         },
         {
           maxRetries: 2,
@@ -275,12 +182,13 @@ export default function Dashboard() {
       const token = localStorage.getItem('authToken')
 
       const metrics = await apiCall(
-        `${API_BASE_URL}/analytics/system-performance?days=7`,
+        `${API_BASE_URL}/api/v1/dashboard/network/metrics`,
         {
           headers: {
-            'Authorization': `Bearer ${token}`,
+            // Authorization header not needed with HttpOnly cookies
             'Content-Type': 'application/json'
-          }
+          },
+          credentials: 'include' // Include HttpOnly cookies
         },
         {
           maxRetries: 2,
@@ -310,12 +218,13 @@ export default function Dashboard() {
       const token = localStorage.getItem('authToken')
 
       const activity = await apiCall(
-        `${API_BASE_URL}/analytics/recent-activities?limit=5`,
+        `${API_BASE_URL}/api/v1/dashboard/activity/recent?limit=5`,
         {
           headers: {
-            'Authorization': `Bearer ${token}`,
+            // Authorization header not needed with HttpOnly cookies
             'Content-Type': 'application/json'
-          }
+          },
+          credentials: 'include' // Include HttpOnly cookies
         },
         {
           maxRetries: 2,
@@ -347,12 +256,13 @@ export default function Dashboard() {
 
       // Use enhanced API call with retry logic
       const data = await apiCall(
-        `${API_BASE_URL}/analytics/dashboard/stats`,
+        `${API_BASE_URL}/api/v1/dashboard/stats`,
         {
           headers: {
-            'Authorization': `Bearer ${token}`,
+            // Authorization header not needed with HttpOnly cookies
             'Content-Type': 'application/json'
-          }
+          },
+          credentials: 'include' // Include HttpOnly cookies
         },
         {
           maxRetries: 2,

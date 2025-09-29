@@ -153,6 +153,26 @@ Channel: &ChannelDefaults
         <<: *ChannelCapabilities
 
 Profiles:
+    # System Channel for Dynamic Channel Creation
+    IbnSystemChannel:
+        <<: *ChannelDefaults
+        Orderer:
+            <<: *OrdererDefaults
+            Organizations:
+                - *OrdererOrg
+            Capabilities:
+                <<: *OrdererCapabilities
+        Consortiums:
+            SampleConsortium:
+                Organizations:
+                    - *IbnOrg
+                    - *Partner1Org
+                    - *Partner2Org
+            TwoOrgConsortium:
+                Organizations:
+                    - *IbnOrg
+                    - *Partner1Org
+    
     IbnOrdererGenesis:
         <<: *ChannelDefaults
         Orderer:

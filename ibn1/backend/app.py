@@ -2,10 +2,9 @@ import os
 from flask import Flask, jsonify
 from flask import request
 from flask_cors import CORS
-from flask_jwt_extended import JWTManager
-from flask_limiter import Limiter
-from flask_limiter.util import get_remote_address
+from flask_jwt_extended import JWTManager, jwt_required
 from utils.limiter import limiter as limiter_instance
+import redis
 from config import config  # type: ignore  # (workspace module resolution)
 from config.database import Database
 from exceptions import IBNException
@@ -16,6 +15,22 @@ def create_app(config_name='development'):
 
     # Load configuration
     app.config.from_object(config[config_name])
+
+    # Initialize Redis for rate limiting (production)
+    redis_url = os.getenv('REDIS_URL')
+    if redis_url:
+        try:
+            redis_client = redis.from_url(redis_url)
+            redis_client.ping()
+            print(f"✅ Redis connected: {redis_url}")
+            # Update limiter to use Redis
+            limiter_instance.init_app(app)
+        except Exception as e:
+            print(f"⚠️ Redis connection failed, using memory storage: {e}")
+            limiter_instance.init_app(app)
+    else:
+        print("📝 Using in-memory rate limiting (dev mode)")
+        limiter_instance.init_app(app)
 
     # Initialize extensions
     # Configure CORS origins via env (comma-separated), fallback to common localhost ports
@@ -49,11 +64,22 @@ def create_app(config_name='development'):
     # Log CORS configuration for debugging
     print(f"🌐 CORS Origins configured: {origins}")
     
+    # Configure JWT to use cookies BEFORE initializing JWTManager
+    app.config['JWT_TOKEN_LOCATION'] = ['cookies']
+    app.config['JWT_COOKIE_SECURE'] = app.config.get('SECURE_COOKIES', False)
+    app.config['JWT_COOKIE_CSRF_PROTECT'] = False  # Disable CSRF for API
+    app.config['JWT_COOKIE_SAMESITE'] = 'Lax'
+    app.config['JWT_ACCESS_COOKIE_NAME'] = 'access_token'
+    app.config['JWT_REFRESH_COOKIE_NAME'] = 'refresh_token'
+    app.config['JWT_COOKIE_DOMAIN'] = app.config.get('COOKIE_DOMAIN', None)
+    
+    # Initialize JWT Manager AFTER configuring cookies
+    jwt = JWTManager(app)
+    
     CORS(app,
          origins=origins,
          allow_headers=[
              'Content-Type', 
-             'Authorization', 
              'X-Requested-With',
              'Accept',
              'Origin',
@@ -63,10 +89,29 @@ def create_app(config_name='development'):
          methods=['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
          supports_credentials=True,
          expose_headers=['Content-Range', 'X-Content-Range'],
-         max_age=86400)  # Cache preflight for 24 hours
-    jwt = JWTManager(app)
-    # Rate Limiter (basic, per IP)
-    limiter_instance.init_app(app)
+         max_age=86400,  # Cache preflight for 24 hours
+         automatic_options=True)  # Let Flask-CORS handle OPTIONS automatically
+    
+    # Rate Limiter already initialized above
+
+    # CORS preflight handler for HttpOnly cookies
+    @app.before_request
+    def handle_options_preflight():
+        if request.method == 'OPTIONS':
+            # Build default empty OPTIONS response
+            resp = app.make_default_options_response()
+            origin = request.headers.get('Origin')
+            if origin in origins:
+                resp.headers['Access-Control-Allow-Origin'] = origin
+                resp.headers['Access-Control-Allow-Credentials'] = 'true'
+            # Allow necessary headers for HttpOnly cookies
+            requested_headers = request.headers.get('Access-Control-Request-Headers', 'Content-Type')
+            resp.headers['Access-Control-Allow-Headers'] = requested_headers
+            # Echo requested method or allow common methods
+            requested_method = request.headers.get('Access-Control-Request-Method', 'GET, POST, PUT, PATCH, DELETE, OPTIONS')
+            resp.headers['Access-Control-Allow-Methods'] = requested_method
+            resp.headers['Access-Control-Max-Age'] = '86400'
+            return resp, 200
 
     # Quick start mode optimizations
     quick_start = os.getenv('QUICK_START', '0') == '1'
@@ -86,7 +131,7 @@ def create_app(config_name='development'):
     from routes.projects import projects_bp
     from routes.channels import channels_bp
     from routes.chaincodes import chaincodes_bp
-    from routes.fabric import fabric_bp
+    from routes.fabric_simple import fabric_simple_bp
     from routes.analytics import analytics_bp
     from routes.dashboard import dashboard_bp
 
@@ -99,27 +144,15 @@ def create_app(config_name='development'):
     # Add route mapping for frontend compatibility (before blueprint registration)
     @app.route('/api/v1/network/status', methods=['GET'])
     def network_status_alias():
-        from services.fabric_service import FabricService
+        from services.fabric_sdk_service import FabricSDKService
         from datetime import datetime
         
         try:
-            fabric_service = FabricService()
+            fabric_service = FabricSDKService()
             status = fabric_service.get_network_status()
             
             public_status = {
-                "network_name": status.get("network_name", "ibn-network"),
-                "status": status.get("status", "unknown"),
-                "orderer": {
-                    "status": status.get("orderer", {}).get("status", "unknown"),
-                    "endpoint": status.get("orderer", {}).get("endpoint", "")
-                },
-                "peers": status.get("peers", []),
-                "channels": status.get("channels", []),
-                "block_height": status.get("block_height", 0),
-                "fabric_sdk": {
-                    "status": status.get("fabric_sdk", {}).get("status", "unknown"),
-                    "version": status.get("fabric_sdk", {}).get("version", "")
-                },
+                **status,
                 "last_updated": datetime.utcnow().isoformat()
             }
             
@@ -131,7 +164,7 @@ def create_app(config_name='development'):
                 "message": str(e)
             }), 500
 
-    app.register_blueprint(fabric_bp, url_prefix='/api/v1/fabric')
+    app.register_blueprint(fabric_simple_bp, url_prefix='/api/v1/fabric')
     app.register_blueprint(analytics_bp, url_prefix='/api/v1/analytics')
     app.register_blueprint(dashboard_bp, url_prefix='/api/v1/dashboard')
     
@@ -182,14 +215,18 @@ def create_app(config_name='development'):
             "timestamp": __import__('datetime').datetime.utcnow().isoformat() + 'Z'
         }), 500
 
-    # CORS Error Handler
+    # CORS Error Handler for HttpOnly cookies
     @app.after_request
     def after_request(response):
-        # Add CORS headers to all responses
+        # Add CORS headers to all responses (unconditionally for reliability)
         origin = request.headers.get('Origin')
         if origin in origins:
             response.headers['Access-Control-Allow-Origin'] = origin
             response.headers['Access-Control-Allow-Credentials'] = 'true'
+        # Always include these so preflight sees them (no Authorization header needed)
+        response.headers['Access-Control-Allow-Headers'] = 'Content-Type, X-Requested-With, Accept, Origin, Access-Control-Request-Method, Access-Control-Request-Headers'
+        response.headers['Access-Control-Allow-Methods'] = 'GET, POST, PUT, PATCH, DELETE, OPTIONS'
+        response.headers['Access-Control-Max-Age'] = '86400'
         
         # Log CORS issues for debugging
         if response.status_code >= 400 and origin:
@@ -215,14 +252,41 @@ def create_app(config_name='development'):
 
     @app.route('/api/v1/cors-test', methods=['GET', 'POST', 'OPTIONS'])
     def cors_test():
-        """Test endpoint for CORS debugging"""
+        """Test endpoint for CORS debugging with HttpOnly cookies"""
         return jsonify({
             "status": "ok",
-            "message": "CORS test successful",
+            "message": "CORS test successful with HttpOnly cookies",
             "origin": request.headers.get('Origin'),
             "method": request.method,
-            "headers": dict(request.headers)
+            "cookies_sent": len(request.cookies),
+            "cookie_names": list(request.cookies.keys()),
+            "supports_credentials": True
         }), 200
+    
+    @app.route('/api/v1/jwt-debug', methods=['GET'])
+    @jwt_required()
+    def jwt_debug():
+        """Debug endpoint for JWT cookies"""
+        from flask_jwt_extended import get_jwt_identity, get_jwt
+        try:
+            # Try to get JWT identity
+            user_id = get_jwt_identity()
+            jwt_data = get_jwt()
+            
+            return jsonify({
+                "status": "authenticated",
+                "user_id": user_id,
+                "jwt_data": jwt_data,
+                "cookies": dict(request.cookies),
+                "cookie_names": list(request.cookies.keys())
+            }), 200
+        except Exception as e:
+            return jsonify({
+                "status": "not_authenticated",
+                "error": str(e),
+                "cookies": dict(request.cookies),
+                "cookie_names": list(request.cookies.keys())
+            }), 401
 
     # Active deployments stub endpoint
     @app.route('/api/v1/chaincodes/deployments/active', methods=['GET'])
@@ -279,7 +343,9 @@ def create_app(config_name='development'):
     
     return app
 
+# Create app instance for Gunicorn
+app = create_app()
+
 if __name__ == '__main__':
-    app = create_app()
     port = int(os.getenv('PORT', 5001))  # Default to 5001
     app.run(debug=True, host='0.0.0.0', port=port)

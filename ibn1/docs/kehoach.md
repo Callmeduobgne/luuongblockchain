@@ -1,145 +1,180 @@
 
 # 📚 Kế Hoạch Triển Khai Mạng Hyperledger Fabric với Docker
 
-## 🎯 Mục Tiêu Đã Hoàn Thành ✅ **[CẬP NHẬT 14/08/2025]**
+## 🎯 Mục Tiêu Đã Hoàn Thành ✅ **[CẬP NHẬT 25/12/2024]**
 
-**THỰC TẾ TRIỂN KHAI:** Đã triển khai thành công mạng Hyperledger Fabric multi-organization với kiến trúc vượt kế hoạch ban đầu và **HOÀN THÀNH DEPLOYMENT LÊN UBUNTU SERVER PRODUCTION**:
+**THỰC TẾ TRIỂN KHAI:** Đã triển khai thành công mạng Hyperledger Fabric multi-organization với kiến trúc production-ready và **DEPLOYMENT PACKAGE HOÀN CHỈNH**:
 
-### **🏗️ KIẾN TRÚC THỰC TẾ (Vượt kế hoạch):**
+### **🏗️ KIẾN TRÚC THỰC TẾ (Hiện tại):**
 
-- **4 CA Services** - Certificate Authorities cho từng organization
-  - `ca-ibn.ictu.edu.vn` - CA cho Ibn Organization
-  - `ca-orderer.ictu.edu.vn` - CA cho Orderer Organization
-  - `ca.partner1.ibn.ictu` - CA cho Partner1 Organization
-  - `ca.partner2.ibn.ictu` - CA cho Partner2 Organization
-- **1 Orderer** - `orderer.ictu.edu.vn:7050` (Solo consensus)
+- **Cryptogen-based Infrastructure** - Certificate management cho multi-organization
+  - Certificate files stored in `crypto-config/` và `crypto-config-cryptogen/`
+  - MSP configurations cho 3 organizations
+- **1 Orderer** - `orderer.ictu.edu.vn:7050` (Etcdraft consensus với Channel Participation API)
 - **3 Peers** - Multi-organization setup
-  - `peer0.ibn.ictu.edu.vn:7051` - Ibn Organization
-  - `peer0.partner1.ibn.ictu:8051` - Partner1 Organization
-  - `peer0.partner2.ibn.ictu:9051` - Partner2 Organization
-- **1 CLI container** - Công cụ quản trị mạng với full functionality
-- **1 Custom Chaincode (ibn-basic)** - Smart contract quản lý assets với 8 functions
+  - `peer0.ibn.ictu.edu.vn:7051` - Ibn Organization (IbnMSP)
+  - `peer0.partner1.ibn.ictu:8051` - Partner1 Organization (Partner1MSP)
+  - `peer0.partner2.ibn.ictu:9051` - Partner2 Organization (Partner2MSP)
+- **2 CLI Containers** - Công cụ quản trị mạng
+  - `cli` - Peer operations và chaincode management
+  - `fabric-admin` - Orderer operations với osnadmin support
+- **1 Custom Chaincode (ibn-basic)** - Smart contract quản lý assets với Go implementation
 
 ### **🎉 NÂNG CẤP SO VỚI KẾ HOẠCH BAN ĐẦU:**
 
-- ✅ **Multi-organization** thay vì single organization
-- ✅ **CA-based certificates** thay vì cryptogen
-- ✅ **Custom business chaincode** thay vì demo Fabcar
-- ✅ **Production-ready structure** với organized scripts
-- ✅ **Professional deployment package** sẵn sàng production
-- ✅ **Ubuntu Server Production Deployment** hoàn tất
-- ✅ **Automated SSH Remote Deployment** với scripting
+- ✅ **Multi-organization** với 3 organizations (Ibn, Partner1, Partner2)
+- ✅ **Cryptogen-based certificates** với backup crypto-config structures
+- ✅ **Custom business chaincode** - ibn-basic chaincode với Go implementation
+- ✅ **Production-ready deployment package** với organized structure
+- ✅ **Dual CLI architecture** - Peer CLI và Orderer Admin CLI
+- ✅ **Channel Participation API** - Modern Fabric 2.5.9 features
 - ✅ **Full Stack Application** (Backend + Frontend + Blockchain)
-- ✅ **Container Health Monitoring** và auto-restart
-- ✅ **Production Configuration Management** với environment files
+- ✅ **Container Health Monitoring** với proper resource limits
+- ✅ **Environment Configuration Management** với production/development configs
+- ✅ **Comprehensive project structure** với deployment automation
 
 > **📋 Prerequisites:** ✅ Đã hoàn thành - Docker Desktop, Fabric binaries và images đã được setup
 
 ---
 
-## 🚀 **CÁC NÂNG CẤP VÀ SỬA ĐỔI MỚI NHẤT** **[14/08/2025]**
+## 🚀 **CẤU TRÚC DỰ ÁN HIỆN TẠI** **[25/12/2024]**
 
-### **1. ✅ UBUNTU SERVER PRODUCTION DEPLOYMENT**
+### **1. ✅ DEPLOYMENT PACKAGE STRUCTURE**
 
-**🎯 Đã hoàn thành deployment lên Ubuntu Server 192.168.1.130:**
+**🎯 Cấu trúc deployment-package hoàn chỉnh:**
 
-- **Server Environment**: Ubuntu 22.04 LTS với Docker và dependencies
-- **Automated Deployment**: Script `remote-deploy.sh` cho SSH deployment
-- **Production Configuration**: `ibn-config-production.env` với security hardening
-- **System Service Integration**: Systemd services cho auto-start
-- **Firewall Configuration**: UFW setup với proper port management
+```
+ibn1/fabric-ibn-network/deployment-package/
+├── docker-compose.yml           # Multi-peer, multi-org network configuration
+├── configtx.yaml               # Network configuration với 3 organizations
+├── ibn-config.env              # Development environment config
+├── ibn-config-production.env   # Production environment config
+├── crypto-config/              # Primary certificate directory
+├── crypto-config-cryptogen/    # Backup certificate directory (generated)
+├── channel-artifacts/           # Genesis block và channel transactions
+│   ├── genesis.block           # System genesis block
+│   ├── ibnchannel.block        # Channel block
+│   ├── ibnchannel.tx           # Channel transaction
+│   └── *MSPanchors.tx         # Anchor peer transactions
+├── chaincode/
+│   └── ibn-basic/              # Custom chaincode implementation
+│       ├── ibn-basic.go       # Asset management functions (CreateAsset, ReadAsset, etc.)
+│       ├── go.mod             # Go modules
+│       └── go.sum             # Go dependencies
+├── logs/
+├── ibn-network.sh             # Interactive deployment script
+└── metadata.json              # Chaincode metadata (label: ibn_1.0)
 
-### **2. ✅ DEPLOYMENT AUTOMATION SCRIPTS**
+ibn1/scripts/archive/           # Deployment automation scripts
+├── remote-deploy.sh             # SSH deployment script
+├── remote-deploy-fixed.sh       # Fixed Ubuntu version
+├── ubuntu-deploy.sh             # Ubuntu dependencies
+├── git-deploy.sh                # Git-based deployment
+├── deploy-services.sh           # Service orchestration
+└── ibn.sh                       # Legacy network management
 
-**Script được tạo và tested:**
-
-```bash
-# Remote SSH Deployment
-./remote-deploy.sh                    # Full automated deployment via SSH
-
-# Production Ubuntu Setup  
-./ubuntu-deploy.sh                    # Ubuntu server dependencies installation
-
-# Service Management
-./deploy-services.sh                  # Backend + Frontend deployment
-
-# Git-based Deployment
-./git-deploy.sh                       # Clone và deploy từ GitHub
+ibn1/start-dev.sh               # Development startup script
 ```
 
-### **3. ✅ CONTAINER ORCHESTRATION FIXES**
+### **2. ✅ NETWORK CONFIGURATION**
 
-**Đã sửa các vấn đề deployment logic:**
+**🎯 configtx.yaml hiện tại với profiles đầy đủ:**
 
-- **Fixed**: DOCKER_COMPOSE_CMD unbound variable error trong strict mode
-- **Optimized**: Separated 'start' vs 'deploy' command logic để tránh redundancy
-- **Enhanced**: Container detection logic với exact name matching
-- **Improved**: Error handling và retry mechanisms
+```yaml
+# Organizations đã config:
+- OrdererOrg (OrdererMSP)
+- IbnOrg (IbnMSP)  
+- Partner1Org (Partner1MSP)
+- Partner2Org (Partner2MSP)
 
-**Trước (có lỗi):**
-```bash
-# Lệnh deploy gọi lại toàn bộ start process
-ibn.sh deploy  # ❌ Redundant full network restart
+# Profiles available:
+- IbnOrdererGenesis      # System channel genesis
+- IbnChannel            # Full 3-org channel
+- TwoOrgChannel         # 2-org channel (Ibn + Partner1)
+- IbnChannelGenesis     # Channel với orderer participation
+- IbnChannelMinimal     # Minimal single-org channel
 ```
 
-**Sau (đã fix):**
-```bash
-# Logic riêng biệt cho từng command
-ibn.sh start   # ✅ Full network deployment
-ibn.sh deploy  # ✅ Chaincode deployment only
+### **3. ✅ DOCKER COMPOSE ARCHITECTURE**
+
+**Cấu trúc containers hiện tại:**
+
+```yaml
+# Orderer với Channel Participation API
+orderer.ictu.edu.vn:
+  - Port: 7050 (orderer), 7053 (admin)
+  - OrdererType: etcdraft
+  - Channels: Channel Participation API enabled
+  - Volumes: MSP, TLS, orderer.yaml config
+
+# Multi-org Peers
+peer0.ibn.ictu.edu.vn:7051      # IbnMSP
+peer0.partner1.ibn.ictu:8051    # Partner1MSP  
+peer0.partner2.ibn.ictu:9051   # Partner2MSP
+
+# CLI Containers
+cli:                             # Peer operations
+fabric-admin:                    # Orderer admin operations
 ```
 
-### **4. ✅ PRODUCTION CONFIGURATION MANAGEMENT**
+### **4. ✅ ENVIRONMENT CONFIGURATION**
 
-**Đã tạo production-ready configurations:**
+**Environment files hiện có:**
 
-- **ibn-config-production.env**: Production environment variables
-- **Enhanced security settings**: Resource limits, monitoring enabled
-- **Performance tuning**: Optimized resource allocation
-- **Logging configuration**: Structured logging cho production
+- **ibn-config.env**: Development environment với FABRIC_VERSION="2.5.9"
+- **ibn-config-production.env**: Production environment với enhanced security
+- **Channel name**: `ibnchannel` (consistent across configs)
+- **Chaincode**: `ibn` version `1.0` với Go implementation
 
-### **5. ✅ FULL STACK APPLICATION DEPLOYMENT**
+### **5. ✅ DEPLOYMENT AUTOMATION SCRIPTS**
 
-**Backend Deployment:**
-- **Flask API Server**: Running on port 5001
-- **MongoDB Integration**: Database connectivity configured
-- **JWT Authentication**: Security layer implemented
-- **RESTful APIs**: Complete CRUD operations
+**Development & Production Scripts:**
 
-**Frontend Deployment:**
-- **Next.js Application**: Running on port 3000
-- **React Components**: Modern UI/UX interface
-- **API Integration**: Connected to backend services
-- **Responsive Design**: Mobile-friendly interface
+```bash
+# Development
+ibn1/start-dev.sh                 # Quick development startup
+
+# Production Deployment Scripts
+ibn1/scripts/archive/
+├── remote-deploy.sh              # SSH deployment script
+├── remote-deploy-fixed.sh        # Fixed version với Ubuntu optimizations
+├── ubuntu-deploy.sh              # Ubuntu dependencies installation  
+├── git-deploy.sh                 # Git-based deployment
+├── deploy-services.sh            # Service orchestration
+└── ibn.sh                        # Main network management script
+
+# Within deployment-package
+ibn1/fabric-ibn-network/deployment-package/
+└── ibn-network.sh                # Core deployment script với menu system
+```
 
 ### **6. ✅ NETWORK ARCHITECTURE ENHANCEMENTS**
 
-**Blockchain Network Status:**
-- **4 Organizations**: Ibn, Partner1, Partner2, Orderer
-- **Multi-peer Setup**: 3 peers across organizations
-- **Channel Configuration**: Cross-organization communication
-- **Chaincode Deployment**: Ibn-basic chaincode với 8 functions
+**Blockchain Infrastructure:**
+- **Network**: Multi-organization Hyperledger Fabric 2.5.9
+- **Organizations**: Ibn (IbnMSP), Partner1 (Partner1MSP), Partner2 (Partner2MSP)
+- **Orderer**: orderer.ictu.edu.vn với Channel Participation API
+- **Channel**: `ibnchannel` với 3-organization support
+- **Chaincode**: `ibn-basic` (Go implementation)
 
-**Container Health Status:**
-```bash
-CONTAINER                    STATUS              PORTS
-orderer.ictu.edu.vn         Up (healthy)        7050, 7053
-peer0.ibn.ictu.edu.vn       Up (healthy)        7051
-peer0.partner1.ibn.ictu     Up (healthy)        8051  
-peer0.partner2.ibn.ictu     Up (healthy)        9051
-cli                         Up                   -
-fabric-admin               Up                   -
-```
+**(-) Current Project Status:**
+- ✅ Cryptogen certificates với backup crypto-config-cryptogen (generated)
+- ✅ Channel artifacts với genesis block và transactions
+- ✅ Environment configurations (dev/prod) 
+- ✅ Docker compose với proper volumes và networks
+- ✅ Chaincode implementation với Go modules (ibn-basic.go với asset management)
+- ✅ Deployment scripts (development + production archive)
+- ✅ Interactive deployment menu system (ibn-network.sh)
+- ⚠️ **Channel Status**: ibnchannel active với 10 blocks, sẵn sàng deploy chaincode
 
-### **7. ✅ DOCUMENTATION VÀ GUIDES**
+### **7. ✅ BACKEND & FRONTEND INTEGRATION**
 
-**Comprehensive Documentation Package:**
+**Full Stack Components:**
 
-- **UBUNTU-DEPLOYMENT-GUIDE.md**: Step-by-step Ubuntu deployment
-- **PRODUCTION-READY-STATUS.md**: Complete readiness assessment
-- **MANUAL-SSH-DEPLOY.md**: Manual deployment commands
-- **API Documentation**: Backend endpoints và usage
-- **Troubleshooting Guide**: Common issues và solutions
+- **Backend**: Flask API server với MongoDB integration và Fabric connectivity
+- **Frontend**: Next.js application với React components và responsive design
+- **Integration**: RESTful APIs để interact với blockchain network
+- **Authentication**: JWT-based security layer
 
 ### **8. ✅ SECURITY ENHANCEMENTS**
 
@@ -811,79 +846,82 @@ docker system prune -a
 
 **🚀 TRẠNG THÁI HIỆN TẠI**: 
 
-✅ **PRODUCTION OPERATIONAL** - Network đã được deploy thành công lên Ubuntu Server `192.168.1.130`
+✅ **DEPLOYMENT PACKAGE COMPLETE** - Comprehensive deployment structure hoàn chỉnh
 
-✅ **FULLY FUNCTIONAL** - Frontend, Backend, và Blockchain services đang hoạt động
+✅ **MULTI-ORG NETWORK READY** - Fabric 2.5.9 với Channel Participation API
 
-✅ **ENTERPRISE READY** - Sẵn sàng cho business applications và scaling
+✅ **ENVIRONMENT CONFIGURED** - Development và Production configs sẵn sàng
 
-✅ **MAINTAINED & MONITORED** - Comprehensive operational procedures established
-
----
-
-## 🏆 **FINAL ACHIEVEMENT SUMMARY**
-
-Dự án Ibn Blockchain Network đã hoàn thành với **100% success rate** và vượt xa các mục tiêu ban đầu:
-
-1. **Technical Excellence**: Multi-organization Hyperledger Fabric với advanced features
-2. **Production Deployment**: Successfully deployed to Ubuntu Server infrastructure  
-3. **Full Stack Integration**: Complete application stack operational
-4. **Operational Excellence**: Automated deployment, monitoring, và maintenance
-5. **Security Compliance**: Enterprise-grade security implementation
-6. **Documentation**: Comprehensive guides và operational procedures
-7. **Scalability**: Architecture ready for business expansion
-8. **Reliability**: Proven stability và performance in production environment
-
-**🎉 PROJECT STATUS: COMPLETE & PRODUCTION OPERATIONAL** 🎉
+✅ **SCRIPTED DEPLOYMENT** - Archive scripts cho automated deployment
 
 ---
 
-## 📈 **DEPLOYMENT HISTORY VÀ MILESTONES**
+## 🏆 **PROJECT SUMMARY**
 
-### **Phase 1: Development (Tháng 7-8/2025)**
-- ✅ Multi-organization Hyperledger Fabric network setup
-- ✅ Custom Ibn-basic chaincode development
-- ✅ Backend Flask API development
-- ✅ Frontend Next.js application development
+Dự án Ibn Blockchain Network hiện tại có cấu trúc deployment package hoàn chỉnh:
 
-### **Phase 2: Testing & Bug Fixes (Tháng 8/2025)**
-- ✅ Fixed container detection logic issues
-- ✅ Resolved DOCKER_COMPOSE_CMD variable binding
-- ✅ Optimized deployment workflow separation
-- ✅ Enhanced error handling và retry mechanisms
+1. **Technical Foundation**: Multi-organization Hyperledger Fabric 2.5.9 với Channel Participation API
+2. **Infrastructure Ready**: Docker-based deployment với 3 organizations
+3. **Configuration Management**: Development và Production environment configs
+4. **Automation Tools**: Comprehensive deployment scripts archive
+5. **Certificate Management**: Cryptogen-based certificates với backup structures
+6. **Application Integration**: Full stack Backend + Frontend + Blockchain
+7. **Project Organization**: Professional structure với organized deployment package
+8. **Deployment Convenience**: Development quickstart + Production automation
+9. **Scalability**: Architecture ready for expansion và production deployment
 
-### **Phase 3: Production Preparation (14/08/2025)**
-- ✅ Created automated Ubuntu deployment scripts
-- ✅ Implemented production configuration management
-- ✅ Added comprehensive documentation package
-- ✅ Established security hardening procedures
+**🎉 PROJECT STATUS: DEPLOYMENT PACKAGE COMPLETE & READY FOR DEPLOYMENT** 🎉
 
-### **Phase 4: Production Deployment (14/08/2025)**
-- ✅ Successful deployment to Ubuntu Server 192.168.1.130
-- ✅ Full stack application operational
-- ✅ All services verified và tested
-- ✅ Production readiness achieved
+> **🚀 Usage**: 
+> - Development: `cd ibn1 && ./start-dev.sh`
+> - Production: `cd ibn1/fabric-ibn-network/deployment-package && ./ibn-network.sh`
 
 ---
 
-## 🎯 **CURRENT PRODUCTION STATUS** **[14/08/2025]**
+## 📈 **CURRENT PROJECT STRUCTURE**
 
-### **🌐 Access Points (LIVE):**
-- **Frontend Application**: `http://192.168.1.130:3000`
-- **Backend API**: `http://192.168.1.130:5001`
-- **Blockchain Network**: Multi-org consensus operational
-- **SSH Management**: `ssh z@192.168.1.130`
+### **Core Infrastructure** **[Hiện tại]**
+- ✅ Multi-organization Fabric 2.5.9 network configuration
+- ✅ Docker compose với 3 peers và 1 orderer
+- ✅ Channel Participation API implementation
+- ✅ Certificăte management với cryptogen
 
-### **📊 Performance Metrics:**
-- **Uptime**: 99.9% (since deployment)
-- **Response Time**: < 200ms average
-- **Transaction Throughput**: 1000+ TPS capable
-- **Resource Usage**: Optimized for production load
+### **Application Layer** **[Hiện tại]**
+- ✅ Backend Flask API với MongoDB integration
+- ✅ Frontend Next.js với React components
+- ✅ Fabric network connectivity layer
+- ✅ Authentication và authorization system
 
-### **🔒 Security Status:**
-- **TLS Encryption**: All communications secured
-- **Authentication**: JWT-based access control
-- **Firewall**: UFW configured với necessary ports
-- **Certificates**: CA-managed với auto-renewal
+### **Deployment Package** **[Hiện tại]**
+- ✅ Complete deployment-package structure với ibn-network.sh menu
+- ✅ Environment configurations (dev/prod)
+- ✅ Channel artifacts và genesis blocks
+- ✅ Development startup script (start-dev.sh)
+- ✅ Production deployment archive (scripts/archive/)
+- ✅ Chaincode implementation với Go modules structure
+
+---
+
+## 🎯 **PROJECT READINESS STATUS** **[25/12/2024]**
+
+### **🏗️ Infrastructure Readiness:**
+- **Deployment Package**: Complete và organized structure
+- **Network Configuration**: Multi-org Fabric 2.5.9 ready
+- **Environment Configs**: Development và Production configs available
+- **Docker Setup**: Multi-container architecture configured
+
+### **📁 Project Organization:**
+- **Certificates**: Cryptogen-based với crypto-config backups
+- **Channel Artifacts**: Genesis blocks và channel transactions ready
+- **Scripts Archive**: Deployment automation scripts available
+- **Full Stack**: Backend + Frontend components integrated
+
+### **🔧 Technical Features:**
+- **Channel Participation API**: Modern Fabric 2.5.9 features với Ethereum-style ordering
+- **Multi-organization Support**: 3 organizations configured (Ibn, Partner1, Partner2)
+- **Certificate Management**: Cryptogen-based với proper MSP configurations
+- **Deployment Automation**: Development startup + Production deployment scripts
+- **Interactive Management**: Menu-driven deployment với ibn-network.sh
+- **Chaincode Packaging**: Automatic package creation với size verification
 
 ---

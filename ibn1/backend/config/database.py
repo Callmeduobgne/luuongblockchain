@@ -80,26 +80,32 @@ class Database:
                 try:
                     coll = Database.db[collection]
                     existing = list(coll.list_indexes())
-                    # Drop conflicting index on the same name or same key pattern if TTL differs
+                    
+                    # Check for existing index with same name
                     for idx in existing:
                         if idx.get('name') == name:
-                            # If index exists but TTL differs, drop it
                             if idx.get('expireAfterSeconds') != seconds:
                                 coll.drop_index(name)
+                                break
                             else:
                                 return  # Index already correct
-                        # Handle unnamed duplicates on the same key
+                    
+                    # Check for conflicting indexes on same field
+                    for idx in existing:
                         key_pattern = idx.get('key')
-                        if key_pattern and list(key_pattern.items()) == [(field, 1)] and idx.get('expireAfterSeconds') is None:
-                            coll.drop_index(idx['name'])
-                    # Create desired TTL index
+                        if key_pattern and list(key_pattern.items()) == [(field, 1)] and idx.get('name') != name:
+                            if idx.get('expireAfterSeconds') != seconds:
+                                coll.drop_index(idx['name'])
+                                break
+                    
+                    # Create the TTL index
                     coll.create_index(
                         [(field, 1)],
                         expireAfterSeconds=seconds,
                         name=name
                     )
-                except Exception:
-                    # Best effort; don't crash startup
+                except Exception as e:
+                    print(f"Error creating TTL index for {collection}.{field}: {e}")
                     pass
 
             # User indexes (idempotent)

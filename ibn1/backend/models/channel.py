@@ -19,6 +19,11 @@ class Channel:
             "privacy": channel_data.get("privacy", "Private"),
             "status": "Active",
             
+            # Hybrid Approach Fields
+            "channel_type": channel_data.get("type", "standard"),  # standard, critical, enterprise
+            "fabric_created": False,  # Will be updated if Fabric creation succeeds
+            "deployment_mode": "database",  # database, fabric, hybrid
+            
             # Blockchain data (synced from network)
             "block_height": 0,
             "total_transactions": 0,
@@ -191,5 +196,9 @@ class Channel:
         # Add computed fields
         channel["peer_count"] = len(channel.get("peers", []))
         channel["organization_count"] = len(channel.get("organizations", []))
+        # Channel summary helpers
+        channel["channel_id"] = channel.get("fabric_channel_id", channel.get("name"))
+        # Genesis block number is 0 by definition
+        channel["creation_block"] = 0
         
         return channel

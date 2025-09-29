@@ -333,7 +333,7 @@ export async function cachedApiCall(url, options = {}, cacheOptions = {}) {
     const headers = {
       'Content-Type': 'application/json',
       'Accept': 'application/json',
-      ...(token && { 'Authorization': `Bearer ${token}` }),
+      // Authorization header not needed with HttpOnly cookies
       ...options.headers
     }
 

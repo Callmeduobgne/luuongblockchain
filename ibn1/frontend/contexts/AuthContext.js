@@ -87,47 +87,39 @@ export const AuthProvider = ({ children }) => {
   }, [tokenRefreshTimer])
 
   // Setup automatic token refresh
-  const setupTokenRefresh = (token) => {
+  const setupTokenRefresh = () => {
     try {
-      // Parse JWT to get expiration time
-      const payload = JSON.parse(atob(token.split('.')[1]))
-      const expirationTime = payload.exp * 1000 // Convert to milliseconds
-      const currentTime = Date.now()
-      const timeUntilExpiry = expirationTime - currentTime
+      // Since we can't access HttpOnly cookies, we'll refresh every 45 minutes
+      // This is a reasonable interval for automatic refresh
+      const refreshInterval = 45 * 60 * 1000 // 45 minutes
       
-      // Refresh token 5 minutes before it expires
-      const refreshTime = Math.max(timeUntilExpiry - 5 * 60 * 1000, 60 * 1000)
+      const timer = setTimeout(async () => {
+        try {
+          console.log('🔄 Auto-refreshing token...')
+          await refreshToken()
+        } catch (error) {
+          console.error('Auto token refresh failed:', error)
+          await logout()
+        }
+      }, refreshInterval)
       
-      if (refreshTime > 0) {
-        const timer = setTimeout(async () => {
-          try {
-            console.log('🔄 Auto-refreshing token...')
-            await refreshToken()
-          } catch (error) {
-            console.error('Auto token refresh failed:', error)
-            await logout()
-          }
-        }, refreshTime)
-        
-        setTokenRefreshTimer(timer)
-      }
+      setTokenRefreshTimer(timer)
     } catch (error) {
-      console.error('Error parsing token for refresh setup:', error)
+      console.error('Error setting up token refresh:', error)
     }
   }
 
   const checkAuth = async () => {
     try {
-      const token = localStorage.getItem('authToken')
       const storedUser = localStorage.getItem('user')
 
-      if (!token || !storedUser) {
-        console.log('[Auth] No token or user data, skipping auth check')
+      if (!storedUser) {
+        console.log('[Auth] No user data, skipping auth check')
         setLoading(false)
         return
       }
 
-      console.log('[Auth] Checking auth with token:', token ? 'present' : 'missing')
+      console.log('[Auth] Checking auth with HttpOnly cookies')
 
       // Parse stored user data
       let userData
@@ -135,22 +127,34 @@ export const AuthProvider = ({ children }) => {
         userData = JSON.parse(storedUser)
       } catch (error) {
         console.error('Invalid stored user data:', error)
-        localStorage.removeItem('authToken')
         localStorage.removeItem('user')
         setLoading(false)
         return
       }
 
-      // Skip backend verification to prevent reload loop
-      console.log('[Auth] Using cached user data to prevent reload loop')
-      setUser(userData)
-      setIsAuthenticated(true)
-      
-      // Setup automatic token refresh
-      setupTokenRefresh(token)
+      // Verify authentication with backend using HttpOnly cookies
+      try {
+        const response = await authAPI.getCurrentUser()
+        if (response.success) {
+          console.log('[Auth] Authentication verified with backend')
+          setUser(response.user || userData)
+          setIsAuthenticated(true)
+          setupTokenRefresh()
+        } else {
+          console.log('[Auth] Authentication failed, clearing user data')
+          localStorage.removeItem('user')
+          setUser(null)
+          setIsAuthenticated(false)
+        }
+      } catch (error) {
+        console.log('[Auth] Auth verification failed, using cached data')
+        // Fallback to cached data if backend is unavailable
+        setUser(userData)
+        setIsAuthenticated(true)
+        setupTokenRefresh()
+      }
     } catch (error) {
       console.error('Auth check failed:', error)
-      localStorage.removeItem('authToken')
       localStorage.removeItem('user')
       setUser(null)
       setIsAuthenticated(false)
@@ -165,16 +169,15 @@ export const AuthProvider = ({ children }) => {
       const response = await authAPI.login(credentials)
 
       if (response.success) {
-        // Save both token and user data
-        localStorage.setItem('authToken', response.token)
+        // Save only user data (tokens are now in HttpOnly cookies)
         localStorage.setItem('user', JSON.stringify(response.user))
 
         // Set user state immediately from login response
         setUser(response.user)
         setIsAuthenticated(true)
         
-        // Setup automatic token refresh
-        setupTokenRefresh(response.token)
+        // Setup automatic token refresh using API call
+        setupTokenRefresh()
 
         console.log('✅ Login successful, role:', response.user.role)
         await showSuccess(`Welcome back, ${response.user.name}!`)
@@ -198,8 +201,7 @@ export const AuthProvider = ({ children }) => {
       const response = await authAPI.register(userData)
 
       if (response.success) {
-        // Save both token and user data
-        localStorage.setItem('authToken', response.token)
+        // Save only user data (tokens are now in HttpOnly cookies)
         localStorage.setItem('user', JSON.stringify(response.user))
 
         // Set user state immediately from registration response
@@ -306,9 +308,8 @@ export const AuthProvider = ({ children }) => {
 
 function clearAuthStorage() {
   try {
-    localStorage.removeItem('authToken')
     localStorage.removeItem('user')
-    localStorage.removeItem('refreshToken')
+    // Note: HttpOnly cookies are automatically cleared by backend logout endpoint
   } catch (_) {}
 }
 

@@ -3,7 +3,7 @@ from werkzeug.utils import secure_filename
 import os
 import tempfile
 from services.auth_service import AuthService
-from services.fabric_service import FabricService
+from services.fabric_sdk_service import FabricSDKService as FabricService
 from models.chaincode import Chaincode
 
 chaincodes_bp = Blueprint('chaincodes', __name__)

@@ -12,7 +12,7 @@ import {
   CheckCircle,
   AlertTriangle,
   XCircle,
-  Refresh,
+  RotateCcw,
   Eye,
   Settings,
   Cpu,
@@ -21,7 +21,7 @@ import {
   Clock
 } from 'lucide-react'
 import { showSuccess, showError } from '../utils/toast'
-import { chaincodeAPI, apiClient } from '../services/api'
+import { chaincodeAPI, apiClient, fabricAPI } from '../services/api'
 
 export default function NetworkMonitoring() {
   const [networkStatus, setNetworkStatus] = useState({
@@ -38,10 +38,29 @@ export default function NetworkMonitoring() {
   const [loading, setLoading] = useState(true)
   const [lastUpdated, setLastUpdated] = useState(null)
 
+  // New enhanced state for metrics
+  const [enhancedMetrics, setEnhancedMetrics] = useState({
+    networkHealth: { score: 0, status: 'unknown', components: {} },
+    transactionThroughput: { current_tps: 0, peak_tps: 0, avg_tps: 0, total_transactions: 0 },
+    blockTime: { current: 0, average: 0, min: 0, max: 0 },
+    peerPerformance: [],
+    channelHealth: [],
+    realtimeStatus: { quick_health: 'unknown', active_peers: 0, latest_block: 0, recent_transactions: 0 }
+  })
+
   useEffect(() => {
-    // Disable periodic refresh; fetch once on mount
+    // Initial load
     fetchNetworkStatus()
-    return () => {}
+    fetchEnhancedMetrics()
+    
+    // Set up real-time updates
+    const realtimeInterval = setInterval(() => {
+      fetchRealtimeStatus()
+    }, 10000) // Update every 10 seconds
+    
+    return () => {
+      clearInterval(realtimeInterval)
+    }
   }, [])
 
   const fetchNetworkStatus = async () => {
@@ -153,6 +172,62 @@ export default function NetworkMonitoring() {
     }
   }
 
+  // ============= NEW ENHANCED METHODS =============
+  const fetchEnhancedMetrics = async () => {
+    try {
+      console.log('🔄 Loading enhanced network metrics...')
+      
+      // Parallel API calls for enhanced metrics
+      const [detailedMetrics, healthScore, peerPerformance, channelHealth, throughput] = await Promise.all([
+        fabricAPI.getDetailedNetworkMetrics(),
+        fabricAPI.getNetworkHealthScore(),
+        fabricAPI.getPeerPerformanceMetrics(),
+        fabricAPI.getChannelHealthMetrics(),
+        fabricAPI.getTransactionThroughput()
+      ])
+
+      console.log('📊 Enhanced metrics loaded:', { detailedMetrics, healthScore, peerPerformance, channelHealth, throughput })
+
+      // Update enhanced metrics state
+      setEnhancedMetrics(prev => ({
+        ...prev,
+        networkHealth: healthScore?.data || prev.networkHealth,
+        transactionThroughput: throughput?.data?.throughput || prev.transactionThroughput,
+        blockTime: throughput?.data?.block_time || prev.blockTime,
+        peerPerformance: peerPerformance?.data?.peers || prev.peerPerformance,
+        channelHealth: channelHealth?.data?.channels || prev.channelHealth
+      }))
+
+      console.log('✅ Enhanced metrics updated successfully')
+      
+    } catch (error) {
+      console.error('❌ Error loading enhanced metrics:', error)
+      // Keep existing fallback data
+    }
+  }
+
+  const fetchRealtimeStatus = async () => {
+    try {
+      console.log('⚡ Loading real-time status...')
+      
+      const realtimeData = await fabricAPI.getRealtimeNetworkStatus()
+      
+      if (realtimeData?.success) {
+        setEnhancedMetrics(prev => ({
+          ...prev,
+          realtimeStatus: realtimeData.data
+        }))
+        
+        setLastUpdated(new Date())
+        console.log('📡 Real-time status updated')
+      }
+      
+    } catch (error) {
+      console.error('❌ Error loading real-time status:', error)
+      // Silently fail for real-time updates
+    }
+  }
+
   const getStatusIcon = (status) => {
     switch (status) {
       case 'connected':
@@ -218,11 +293,14 @@ export default function NetworkMonitoring() {
             Last updated: {lastUpdated ? lastUpdated.toLocaleTimeString() : 'Never'}
           </div>
           <button
-            onClick={fetchNetworkStatus}
+            onClick={() => {
+              fetchNetworkStatus()
+              fetchEnhancedMetrics()
+            }}
             disabled={loading}
             className="btn-secondary flex items-center space-x-2"
           >
-            <Refresh className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <RotateCcw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
           </button>
         </div>
@@ -402,6 +480,176 @@ export default function NetworkMonitoring() {
               ))}
             </tbody>
           </table>
+        </div>
+      </motion.div>
+
+      {/* Enhanced Network Metrics - NEW SECTION */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.25 }}
+        className="grid grid-cols-1 lg:grid-cols-2 gap-6"
+      >
+        {/* Network Health Score */}
+        <div className="card-dark">
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-xl font-bold gradient-text">Network Health Score</h2>
+            <div className={`px-3 py-1 rounded-full text-sm ${
+              enhancedMetrics.networkHealth.status === 'healthy' 
+                ? 'bg-green-500/20 text-green-400' 
+                : enhancedMetrics.networkHealth.status === 'warning'
+                ? 'bg-yellow-500/20 text-yellow-400'
+                : 'bg-red-500/20 text-red-400'
+            }`}>
+              {enhancedMetrics.networkHealth.status.toUpperCase()}
+            </div>
+          </div>
+          
+          <div className="text-center mb-6">
+            <div className="text-4xl font-bold text-white mb-2">
+              {enhancedMetrics.networkHealth.score}%
+            </div>
+            <div className="text-dark-600">Overall Health</div>
+          </div>
+
+          <div className="space-y-3">
+            {Object.entries(enhancedMetrics.networkHealth.components || {}).map(([component, data]) => (
+              <div key={component} className="flex justify-between items-center">
+                <span className="text-dark-300 capitalize">{component}</span>
+                <div className="flex items-center space-x-2">
+                  <div className="w-24 bg-dark-300 rounded-full h-2">
+                    <div 
+                      className="bg-gradient-to-r from-blue-500 to-purple-600 h-2 rounded-full"
+                      style={{ width: `${(data.score / data.max) * 100}%` }}
+                    ></div>
+                  </div>
+                  <span className="text-sm text-white min-w-[40px] text-right">
+                    {data.score}/{data.max}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Transaction Throughput */}
+        <div className="card-dark">
+          <h2 className="text-xl font-bold gradient-text mb-6">Transaction Throughput</h2>
+          
+          <div className="grid grid-cols-2 gap-4 mb-6">
+            <div className="text-center">
+              <div className="text-2xl font-bold text-blue-400">
+                {enhancedMetrics.transactionThroughput.current_tps}
+              </div>
+              <div className="text-sm text-dark-600">Current TPS</div>
+            </div>
+            <div className="text-center">
+              <div className="text-2xl font-bold text-green-400">
+                {enhancedMetrics.transactionThroughput.peak_tps}
+              </div>
+              <div className="text-sm text-dark-600">Peak TPS</div>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <div className="flex justify-between">
+              <span className="text-dark-300">Average TPS</span>
+              <span className="text-white">{enhancedMetrics.transactionThroughput.avg_tps}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-dark-300">Total Transactions</span>
+              <span className="text-white">{enhancedMetrics.transactionThroughput.total_transactions.toLocaleString()}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-dark-300">Avg Block Time</span>
+              <span className="text-white">{enhancedMetrics.blockTime.average}s</span>
+            </div>
+          </div>
+        </div>
+      </motion.div>
+
+      {/* Peer Performance Metrics */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.3 }}
+        className="card-dark"
+      >
+        <h2 className="text-xl font-bold gradient-text mb-6">Peer Performance</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {enhancedMetrics.peerPerformance?.map((peer, index) => (
+            <div key={index} className="bg-dark-300 rounded-lg p-4 border border-dark-400">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="font-semibold text-white">{peer.name}</h3>
+                {getStatusIcon(peer.status)}
+              </div>
+              
+              <div className="space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-dark-600">Response Time</span>
+                  <span className="text-white">{peer.response_time}ms</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-dark-600">CPU Usage</span>
+                  <span className="text-white">{peer.cpu_usage}%</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-dark-600">Memory</span>
+                  <span className="text-white">{peer.memory_usage}%</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-dark-600">Endorsements</span>
+                  <span className="text-white">{peer.endorsement_count}</span>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </motion.div>
+
+      {/* Real-time Status Bar */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.35 }}
+        className="card-dark border-l-4 border-blue-500"
+      >
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-4">
+            <Activity className="w-6 h-6 text-blue-400" />
+            <div>
+              <h3 className="font-semibold text-white">Real-time Status</h3>
+              <p className="text-sm text-dark-600">Live network metrics</p>
+            </div>
+          </div>
+          <div className="grid grid-cols-4 gap-6 text-center">
+            <div>
+              <div className="text-lg font-bold text-green-400">
+                {enhancedMetrics.realtimeStatus.active_peers}
+              </div>
+              <div className="text-xs text-dark-600">Active Peers</div>
+            </div>
+            <div>
+              <div className="text-lg font-bold text-blue-400">
+                {enhancedMetrics.realtimeStatus.latest_block}
+              </div>
+              <div className="text-xs text-dark-600">Latest Block</div>
+            </div>
+            <div>
+              <div className="text-lg font-bold text-purple-400">
+                {enhancedMetrics.realtimeStatus.recent_transactions}
+              </div>
+              <div className="text-xs text-dark-600">Recent Txns</div>
+            </div>
+            <div>
+              <div className={`text-lg font-bold ${
+                enhancedMetrics.realtimeStatus.quick_health === 'healthy' ? 'text-green-400' : 'text-red-400'
+              }`}>
+                {enhancedMetrics.realtimeStatus.quick_health.toUpperCase()}
+              </div>
+              <div className="text-xs text-dark-600">Health Status</div>
+            </div>
+          </div>
         </div>
       </motion.div>
 

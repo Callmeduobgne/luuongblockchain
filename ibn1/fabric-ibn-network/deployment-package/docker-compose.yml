@@ -27,6 +27,10 @@ services:
       - ORDERER_GENERAL_LISTENADDRESS=0.0.0.0
       - ORDERER_GENERAL_LISTENPORT=7050
       - ORDERER_ADMIN_TLS_CLIENTROOTCAS=/var/hyperledger/orderer/tls/ca.crt
+      - ORDERER_GENERAL_GENESISMETHOD=file
+      - ORDERER_GENERAL_GENESISFILE=/var/hyperledger/orderer/genesis/system-genesis.block
+      - ORDERER_CHANNELPARTICIPATION_ENABLED=true
+      - ORDERER_CHANNELPARTICIPATION_API_TIMEOUT=30s
     working_dir: /opt/gopath/src/github.com/hyperledger/fabric
     command: bash -c 'ORDERER_GENERAL_LISTENADDRESS=0.0.0.0 ORDERER_GENERAL_LISTENPORT=7050 ORDERER_CHANNELPARTICIPATION_MAXREQUESTBODYSIZE=1073741824 ORDERER_ADMIN_TLS_CLIENTAUTHREQUIRED=true orderer'
     volumes:
@@ -36,6 +40,9 @@ services:
       - type: bind
         source: ./crypto-config/ordererOrganizations/ictu.edu.vn/orderers/orderer.ictu.edu.vn/tls/
         target: /var/hyperledger/orderer/tls
+      - type: bind
+        source: ./channel-artifacts/system-genesis.block
+        target: /var/hyperledger/orderer/genesis/system-genesis.block
       - type: bind
         source: ./orderer-override.yaml
         target: /etc/hyperledger/fabric/orderer.yaml

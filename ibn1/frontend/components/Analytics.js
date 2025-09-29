@@ -39,6 +39,7 @@ import {
 import { apiCall } from '../utils/apiErrorHandler'
 import { API_BASE_URL } from '../config/api'
 import { downloadJSON } from '../utils/downloadHelper'
+import { mockAPI } from '../services/mockData'
 
 const COLORS = ['#F59E0B', '#3B82F6', '#10B981', '#EF4444', '#8B5CF6', '#F97316']
 
@@ -59,103 +60,145 @@ export default function Analytics() {
   }, [dateRange])
 
   const loadAnalyticsData = async () => {
-    console.log('🔄 Loading analytics data...')
+    console.log('🔄 Loading analytics data (MOCK MODE)...')
     setLoading(true)
     try {
-      console.log('📡 Making API calls...')
-      const [userStats, activityStats, systemPerformance, summary] = await Promise.all([
-        apiCall(`${API_BASE_URL}/analytics/user-stats`),
-        apiCall(`${API_BASE_URL}/analytics/activity-stats?days=${dateRange}`),
-        apiCall(`${API_BASE_URL}/analytics/system-performance`),
-        apiCall(`${API_BASE_URL}/analytics/dashboard-summary`)
-      ])
-
-      console.log('📊 API responses:', { userStats, activityStats, systemPerformance, summary })
-
-      const newData = {
-        userStats: userStats?.data,
-        activityStats: activityStats?.data,
-        systemPerformance: systemPerformance?.data,
-        summary: summary?.data
-      }
-
-      console.log('✅ Setting analytics data:', newData)
-      setAnalyticsData(newData)
-    } catch (error) {
-      console.error('❌ Error loading analytics data:', error)
-
-      // Set fallback data for development
-      const fallbackData = {
+      // Simulate API delay
+      await new Promise(resolve => setTimeout(resolve, 500))
+      
+      // Use comprehensive mock data for analytics
+      const mockData = {
         userStats: {
           overview: { total_users: 25, active_users: 20, inactive_users: 5, recent_users: 8 },
           growth: [
-            { month: 'Jan', users: 10 },
-            { month: 'Feb', users: 15 },
-            { month: 'Mar', users: 20 },
-            { month: 'Apr', users: 25 }
+            { month: 'Jan 2024', new_users: 3, total_users: 18, active_users: 15 },
+            { month: 'Feb 2024', new_users: 2, total_users: 20, active_users: 17 },
+            { month: 'Mar 2024', new_users: 4, total_users: 24, active_users: 19 },
+            { month: 'Apr 2024', new_users: 1, total_users: 25, active_users: 20 }
           ],
           role_distribution: { admin: 2, leader: 5, developer: 18 }
         },
         activityStats: {
-          overview: { total_activities: 150, period_days: 30, avg_daily: 5 },
+          overview: { total_activities: 1250, period_days: 30, avg_daily: 42 },
           trends: [
-            { date: '07/25', activities: 12, day: 'Mon' },
-            { date: '07/26', activities: 18, day: 'Tue' },
-            { date: '07/27', activities: 15, day: 'Wed' },
-            { date: '07/28', activities: 22, day: 'Thu' },
-            { date: '07/29', activities: 19, day: 'Fri' },
-            { date: '07/30', activities: 8, day: 'Sat' },
-            { date: '07/31', activities: 14, day: 'Sun' }
+            { date: '01/24', activities: 35, day: 'Mon' },
+            { date: '01/25', activities: 42, day: 'Tue' },
+            { date: '01/26', activities: 38, day: 'Wed' },
+            { date: '01/27', activities: 45, day: 'Thu' },
+            { date: '01/28', activities: 40, day: 'Fri' },
+            { date: '01/29', activities: 28, day: 'Sat' },
+            { date: '01/30', activities: 32, day: 'Sun' }
           ],
           types: [
-            { type: 'login', count: 45 },
-            { type: 'view_dashboard', count: 32 },
-            { type: 'create_project', count: 18 },
-            { type: 'export_data', count: 12 }
+            { type: 'login', count: 450, percentage: 36 },
+            { type: 'chaincode_invoke', count: 320, percentage: 26 },
+            { type: 'channel_create', count: 180, percentage: 14 },
+            { type: 'user_create', count: 150, percentage: 12 },
+            { type: 'project_create', count: 150, percentage: 12 }
+          ],
+          hourly: Array.from({ length: 24 }, (_, i) => ({
+            hour: `${i.toString().padStart(2, '0')}:00`,
+            activities: Math.max(0, 10 - Math.abs(i - 14)) + Math.floor(Math.random() * 5)
+          })),
+          top_users: [
+            { user: 'Admin User', activities: 125 },
+            { user: 'Team Leader', activities: 98 },
+            { user: 'Developer 1', activities: 87 }
           ]
         },
         systemPerformance: {
-          current: { cpu: 45, memory: 62, disk: 78, uptime: '5d 12h 30m' },
-          history: [
-            { timestamp: '00:00', cpu: 35, memory: 55, disk: 75, response_time: 120 },
-            { timestamp: '01:00', cpu: 40, memory: 58, disk: 76, response_time: 115 },
-            { timestamp: '02:00', cpu: 45, memory: 62, disk: 78, response_time: 125 }
-          ]
+          performance_data: Array.from({ length: 24 }, (_, i) => ({
+            timestamp: new Date(Date.now() - (23 - i) * 60 * 60 * 1000).toISOString(),
+            cpu_usage: Math.round(Math.random() * 40 + 20),
+            memory_usage: Math.round(Math.random() * 30 + 40),
+            network_io: Math.round(Math.random() * 20 + 10),
+            response_time: Math.round(Math.random() * 50 + 80)
+          })),
+          current_metrics: {
+            cpu_usage: 35.2,
+            memory_usage: 58.7,
+            network_io: 15.3,
+            response_time: 95,
+            uptime: '99.9%',
+            active_connections: 23
+          }
         },
         summary: {
           total_users: 25,
           active_users: 20,
-          total_activities: 150,
-          avg_daily_activities: 5,
+          total_activities: 1250,
+          avg_daily_activities: 42,
           growth_rate: 12.5,
-          engagement_rate: 78.3
+          engagement_rate: 78.3,
+          top_activity_type: 'login',
+          peak_hour: '14:00'
         }
       }
 
-      console.log('🔄 Using fallback data:', fallbackData)
+      console.log('📊 Mock analytics data loaded successfully')
+      setAnalyticsData(mockData)
+    } catch (error) {
+      console.error('❌ Error loading mock analytics data:', error)
+      
+      // Set minimal fallback data
+      const fallbackData = {
+        userStats: {
+          overview: { total_users: 0, active_users: 0, inactive_users: 0, recent_users: 0 },
+          growth: [],
+          role_distribution: {}
+        },
+        activityStats: {
+          overview: { total_activities: 0, period_days: 0, avg_daily: 0 },
+          trends: [],
+          types: [],
+          hourly: [],
+          top_users: []
+        },
+        systemPerformance: {
+          performance_data: [],
+          current_metrics: { cpu_usage: 0, memory_usage: 0, network_io: 0, response_time: 0 }
+        },
+        summary: {
+          total_users: 0,
+          active_users: 0,
+          total_activities: 0,
+          avg_daily_activities: 0,
+          growth_rate: 0,
+          engagement_rate: 0
+        }
+      }
+      
       setAnalyticsData(fallbackData)
     } finally {
-      console.log('🏁 Loading complete')
+      console.log('🏁 Mock analytics loading complete')
       setLoading(false)
     }
   }
 
   const exportData = async (format = 'json') => {
     try {
-  const response = await apiCall(`${API_BASE_URL}/analytics/export`, {
-        type: format,
-        date_range: parseInt(dateRange),
-        sections: ['users', 'activities', 'performance']
-      }, { method: 'POST' })
-
+      console.log(`📤 Exporting analytics data as ${format} (MOCK MODE)`)
+      
+      // Simulate export delay
+      await new Promise(resolve => setTimeout(resolve, 300))
+      
+      // Create mock export data
+      const exportData = {
+        export_type: format,
+        timestamp: new Date().toISOString(),
+        date_range: `${dateRange} days`,
+        data: analyticsData
+      }
+      
       // Use safe download utility
       try {
-        downloadJSON(response.data, 'analytics-export')
+        downloadJSON(exportData, `analytics-export-${format}`)
+        console.log('✅ Mock export completed successfully')
       } catch (downloadError) {
         console.error('Failed to download analytics data:', downloadError)
       }
     } catch (error) {
-      console.error('Failed to export data:', error)
+      console.error('Failed to export mock data:', error)
     }
   }
 

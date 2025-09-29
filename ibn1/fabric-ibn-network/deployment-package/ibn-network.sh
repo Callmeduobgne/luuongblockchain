@@ -827,11 +827,11 @@ generate_genesis() {
     # Create artifacts directory
     mkdir -p ./channel-artifacts
     
-    # Generate genesis block for orderer (required in Fabric 2.5.9)
+    # Generate genesis block for system channel (required in Fabric 2.5.9)
     if [ -z "$FABRIC_BIN_PATH" ]; then
         # Using system PATH
-        print_info "Generating genesis block for orderer..."
-        configtxgen -profile IbnOrdererGenesis -channelID system-channel -outputBlock ./channel-artifacts/genesis.block
+        print_info "Generating genesis block for system channel..."
+        configtxgen -profile IbnOrdererGenesis -channelID system -outputBlock ./channel-artifacts/system-genesis.block
         
         # Generate channel configuration transaction
         print_info "Generating channel configuration transaction..."
@@ -844,8 +844,8 @@ generate_genesis() {
     configtxgen -profile IbnChannel -outputAnchorPeersUpdate ./channel-artifacts/Partner2MSPanchors.tx -channelID ${CHANNEL_NAME} -asOrg Partner2MSP
     else
         # Using detected binary path
-        print_info "Generating genesis block for orderer..."
-        $FABRIC_BIN_PATH/configtxgen -profile IbnOrdererGenesis -channelID system-channel -outputBlock ./channel-artifacts/genesis.block
+        print_info "Generating genesis block for system channel..."
+        $FABRIC_BIN_PATH/configtxgen -profile IbnOrdererGenesis -channelID system -outputBlock ./channel-artifacts/system-genesis.block
         
         # Generate channel configuration transaction
         print_info "Generating channel configuration transaction..."
@@ -859,8 +859,8 @@ generate_genesis() {
     fi
     
     # Verify artifacts were created
-    if [ ! -f "./channel-artifacts/genesis.block" ]; then
-        print_error "Failed to generate genesis block"
+    if [ ! -f "./channel-artifacts/system-genesis.block" ]; then
+        print_error "Failed to generate system genesis block"
         exit 1
     fi
     
@@ -1481,6 +1481,8 @@ deploy_chaincode() {
             print_info "📋 Next steps:"
             print_info "  • Test chaincode: $0 test"
             print_info "  • Initialize ledger: docker exec cli peer chaincode invoke ... -c '{\"function\":\"InitLedger\",\"Args\":[]}'"
+            # Always show a final concise summary for user visibility
+            print_chaincode_deploy_summary || true
             return 0
         fi
         
@@ -1613,6 +1615,50 @@ deploy_chaincode() {
     else
         print_warning "⚠️ Chaincode installed on $install_success/3 peers only"
         exit 1
+    fi
+}
+
+# Print a concise deployment summary: install, approvals, committed
+print_chaincode_deploy_summary() {
+    print_header "CHAINCODE DEPLOYMENT SUMMARY"
+
+    # Installed summary
+    local peers=(
+        "IbnMSP|peer0.ibn.ictu.edu.vn:7051|/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/ibn.ictu.edu.vn/peers/peer0.ibn.ictu.edu.vn/tls/ca.crt|Ibn"
+        "Partner1MSP|peer0.partner1.ibn.ictu:8051|/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner1.ibn.ictu/peers/peer0.partner1.ibn.ictu/tls/ca.crt|Partner1"
+        "Partner2MSP|peer0.partner2.ibn.ictu:9051|/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/partner2.ibn.ictu/peers/peer0.partner2.ibn.ictu/tls/ca.crt|Partner2"
+    )
+
+    local installed_ok=0
+    for p in "${peers[@]}"; do
+        IFS='|' read -r msp peer_addr tls_cert label <<< "$p"
+        if docker exec \
+            -e CORE_PEER_LOCALMSPID=$msp \
+            -e CORE_PEER_ADDRESS=$peer_addr \
+            -e CORE_PEER_MSPCONFIGPATH=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/$(echo "$peer_addr" | cut -d'.' -f2-)/users/Admin@$(echo "$peer_addr" | cut -d'.' -f2- | sed 's/:.*//')/msp \
+            -e CORE_PEER_TLS_ENABLED=true \
+            -e CORE_PEER_TLS_ROOTCERT_FILE=$tls_cert \
+            cli peer lifecycle chaincode queryinstalled 2>/dev/null | grep -q "ibn_1.0"; then
+            print_success "✓ Installed on $label"
+            ((installed_ok++))
+        else
+            print_warning "✗ Not installed on $label"
+        fi
+    done
+    print_info "Installed: $installed_ok/3 peers"
+
+    # Approvals summary
+    local readiness=$(docker exec cli peer lifecycle chaincode checkcommitreadiness --channelID ${CHANNEL_NAME} --name ibn --version 1.0 --sequence 1 --output json 2>/dev/null || echo "{}")
+    echo "$readiness" | grep -q '"IbnMSP": true' && print_success "✓ IbnMSP approved" || print_warning "✗ IbnMSP not approved"
+    echo "$readiness" | grep -q '"Partner1MSP": true' && print_success "✓ Partner1MSP approved" || print_warning "✗ Partner1MSP not approved"
+    echo "$readiness" | grep -q '"Partner2MSP": true' && print_success "✓ Partner2MSP approved" || print_warning "✗ Partner2MSP not approved"
+
+    # Committed summary
+    if docker exec cli peer lifecycle chaincode querycommitted --channelID ${CHANNEL_NAME} 2>/dev/null | grep -q "Name: ibn"; then
+        docker exec cli peer lifecycle chaincode querycommitted --channelID ${CHANNEL_NAME} 2>/dev/null | grep "Name: ibn" || true
+        print_success "🎉 Committed on channel '${CHANNEL_NAME}'"
+    else
+        print_warning "⚠️ Not committed on channel '${CHANNEL_NAME}'"
     fi
 }
 

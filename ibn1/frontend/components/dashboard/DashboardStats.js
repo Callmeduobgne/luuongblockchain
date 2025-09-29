@@ -36,12 +36,13 @@ export default function DashboardStats() {
       const token = localStorage.getItem('authToken')
       
       const data = await apiCall(
-        `${API_BASE_URL}/dashboard/stats`,
+        `${API_BASE_URL}/api/v1/dashboard/stats`,
         {
           headers: {
-            'Authorization': `Bearer ${token}`,
+            // Authorization header not needed with HttpOnly cookies
             'Content-Type': 'application/json'
-          }
+          },
+          credentials: 'include' // Include HttpOnly cookies
         },
         {
           maxRetries: 2,

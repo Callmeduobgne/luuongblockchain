@@ -15,6 +15,11 @@ class Config:
     JWT_SECRET_KEY = os.getenv('JWT_SECRET_KEY') or secrets.token_hex(32)
     # flask-jwt-extended chấp nhận timedelta; dùng timedelta để tránh cách giải thích khác nhau giữa phiên bản
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(seconds=int(os.getenv('JWT_ACCESS_TOKEN_EXPIRES', 3600)))
+    JWT_REFRESH_TOKEN_EXPIRES = timedelta(seconds=int(os.getenv('JWT_REFRESH_TOKEN_EXPIRES', 7*24*3600)))  # 7 days
+    
+    # Cookie Configuration
+    SECURE_COOKIES = os.getenv('SECURE_COOKIES', 'false').lower() == 'true'
+    COOKIE_DOMAIN = os.getenv('COOKIE_DOMAIN', None)
 
     # Database Configuration with fallback
     MONGODB_URI = os.getenv('MONGODB_URI') or 'mongodb+srv://callmeduongne:Callmenam1@luong.efq8mjx.mongodb.net/ibn'

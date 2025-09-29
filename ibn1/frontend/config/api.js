@@ -1,7 +1,7 @@
 // Resolve API base URL from environment with safe default
 let __base = (typeof process !== 'undefined' && process.env && process.env.NEXT_PUBLIC_API_URL)
   ? process.env.NEXT_PUBLIC_API_URL
-  : 'http://localhost:5001/api/v1';
+  : 'http://localhost:5001';
 
 if (typeof __base === 'string') {
   __base = __base.replace(/\/$/, '')

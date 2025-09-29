@@ -7,6 +7,9 @@ from models.chaincode import Chaincode
 from models.activity import Activity
 from datetime import datetime, timedelta, timezone
 import calendar
+import logging
+
+logger = logging.getLogger(__name__)
 
 analytics_bp = Blueprint('analytics', __name__)
 auth_service = AuthService()
@@ -105,6 +108,20 @@ def get_dashboard_stats():
 def get_dashboard_stats_alias():
     return get_dashboard_stats()
 
+@analytics_bp.route('/dashboard/user-stats', methods=['GET'])
+@auth_service.require_permission('can_view_analytics')
+def get_dashboard_user_stats():
+    """GET /api/v1/analytics/dashboard/user-stats"""
+    return get_dashboard_stats()
+
+@analytics_bp.route('/system-performance', methods=['GET'])
+@auth_service.require_permission('can_view_analytics')
+def get_system_performance():
+    """GET /api/v1/analytics/system-performance"""
+    days = request.args.get('days', 7, type=int)
+    return get_performance_metrics()
+
+
 @analytics_bp.route('/metrics', methods=['GET'])
 @auth_service.require_permission('can_view_analytics')
 def get_network_metrics():
@@ -147,7 +164,7 @@ def get_network_metrics():
 
 @analytics_bp.route('/activities', methods=['GET'])
 @auth_service.require_auth
-def get_recent_activities():
+def get_activities():
     """GET /api/v1/analytics/activities"""
     try:
         page = request.args.get('page', 1, type=int)
@@ -198,7 +215,36 @@ def get_recent_activities():
 @analytics_bp.route('/recent-activities', methods=['GET'])
 @auth_service.require_auth
 def get_recent_activities_alias():
-    return get_recent_activities()
+    """GET /api/v1/analytics/recent-activities - Recent activities endpoint"""
+    try:
+        activity_model = Activity()
+        
+        # Get query parameters
+        limit = request.args.get('limit', 10, type=int)
+        
+        # Get recent activities from database
+        result = activity_model.get_recent_activities(limit=limit)
+        
+        if result['success']:
+            return jsonify({
+                "success": True,
+                "activities": result['activities']
+            })
+        else:
+            return jsonify({
+                "success": False,
+                "message": result['message'],
+                "activities": []
+            }), 500
+            
+    except Exception as e:
+        logger.error(f"Analytics recent activities error: {e}")
+        return jsonify({
+            "success": False,
+            "message": "Failed to fetch recent activities",
+            "error": str(e),
+            "activities": []
+        }), 500
 
 @analytics_bp.route('/performance', methods=['GET'])
 @auth_service.require_permission('can_view_analytics')
@@ -530,9 +576,9 @@ def analytics_channel_metrics():
     except Exception as e:
         return jsonify({"channel_metrics": [], "summary": {}, "error": str(e)})
 
-@analytics_bp.route('/system-performance', methods=['GET'])
-def get_system_performance():
-    """GET /api/v1/analytics/system-performance - System performance analytics"""
+@analytics_bp.route('/system-performance-detailed', methods=['GET'])
+def get_system_performance_detailed():
+    """GET /api/v1/analytics/system-performance-detailed - System performance analytics"""
     try:
         import psutil
 

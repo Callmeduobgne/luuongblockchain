@@ -1,5 +1,9 @@
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
+import os
 
-# Global limiter factory; to be bound with app in app.py
-limiter = Limiter(key_func=get_remote_address)
+# Configure limiter with Redis if available
+limiter = Limiter(
+    key_func=get_remote_address,
+    storage_uri=os.getenv('REDIS_URL', 'memory://')
+)

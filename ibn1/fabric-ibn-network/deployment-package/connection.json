@@ -1,5 +1,108 @@
 {
-  "address": "127.0.0.1:7052",
-  "dial_timeout": "10s",
-  "tls_required": false
+  "name": "ibn-network",
+  "version": "1.0.0",
+  "client": {
+    "organization": "IbnMSP",
+    "connection": {
+      "timeout": {
+        "peer": {
+          "endorser": "300",
+          "eventHub": "60",
+          "eventReg": "30"
+        },
+        "orderer": "30"
+      }
+    }
+  },
+  "organizations": {
+    "IbnMSP": {
+      "mspid": "IbnMSP",
+      "peers": ["peer0.ibn.ictu.edu.vn"],
+      "certificateAuthorities": ["ca.ibn.ictu.edu.vn"],
+      "adminPrivateKeyPEM": {
+        "path": "crypto-config-cryptogen/peerOrganizations/ibn.ictu.edu.vn/users/Admin@ibn.ictu.edu.vn/msp/keystore"
+      },
+      "signedCertPEM": {
+        "path": "crypto-config-cryptogen/peerOrganizations/ibn.ictu.edu.vn/users/Admin@ibn.ictu.edu.vn/msp/signcerts"
+      }
+    },
+    "Partner1MSP": {
+      "mspid": "Partner1MSP",
+      "peers": ["peer0.partner1.ibn.ictu"]
+    },
+    "Partner2MSP": {
+      "mspid": "Partner2MSP",
+      "peers": ["peer0.partner2.ibn.ictu"]
+    }
+  },
+  "orderers": {
+    "orderer.ictu.edu.vn": {
+      "url": "grpc://orderer.ictu.edu.vn:7050",
+      "grpcOptions": {
+        "ssl-target-name-override": "orderer.ictu.edu.vn",
+        "hostnameOverride": "orderer.ictu.edu.vn"
+      }
+    }
+  },
+  "peers": {
+    "peer0.ibn.ictu.edu.vn": {
+      "url": "grpc://peer0.ibn.ictu.edu.vn:7051",
+      "grpcOptions": {
+        "ssl-target-name-override": "peer0.ibn.ictu.edu.vn",
+        "hostnameOverride": "peer0.ibn.ictu.edu.vn"
+      }
+    },
+    "peer0.partner1.ibn.ictu": {
+      "url": "grpc://peer0.partner1.ibn.ictu:8051",
+      "grpcOptions": {
+        "ssl-target-name-override": "peer0.partner1.ibn.ictu",
+        "hostnameOverride": "peer0.partner1.ibn.ictu"
+      }
+    },
+    "peer0.partner2.ibn.ictu": {
+      "url": "grpc://peer0.partner2.ibn.ictu:9051",
+      "grpcOptions": {
+        "ssl-target-name-override": "peer0.partner2.ibn.ictu",
+        "hostnameOverride": "peer0.partner2.ibn.ictu"
+      }
+    }
+  },
+  "certificateAuthorities": {
+    "ca.ibn.ictu.edu.vn": {
+      "url": "http://ca.ibn.ictu.edu.vn:7054",
+      "caName": "ca.ibn.ictu.edu.vn",
+      "grpcOptions": {
+        "verify": false
+      },
+      "registrar": {
+        "enrollId": "admin",
+        "enrollSecret": "adminpw"
+      }
+    }
+  },
+  "channels": {
+    "ibnchannel": {
+      "orderers": ["orderer.ictu.edu.vn"],
+      "peers": {
+        "peer0.ibn.ictu.edu.vn": {
+          "endorsingPeer": true,
+          "chaincodeQuery": true,
+          "ledgerQuery": true,
+          "eventSource": true
+        },
+        "peer0.partner1.ibn.ictu": {
+          "endorsingPeer": true,
+          "chaincodeQuery": true,
+          "ledgerQuery": true,
+          "eventSource": true
+        },
+        "peer0.partner2.ibn.ictu": {
+          "endorsingPeer": true,
+          "chaincodeQuery": true,
+          "ledgerQuery": true,
+          "eventSource": true
+        }
+      }
+    }
+  }
 }

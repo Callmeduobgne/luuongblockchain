@@ -56,14 +56,48 @@ def login():
         user_ip = request.environ.get('HTTP_X_FORWARDED_FOR', request.environ.get('REMOTE_ADDR'))
         log_user_login(email, user_ip)
 
-        # Issue refresh token
-        refresh_token = create_refresh_token(identity=result['user']['id'])
-        return jsonify({
+        # Create response
+        response = jsonify({
             "success": True,
-            "token": result['token'],
-            "refresh_token": refresh_token,
             "user": result['user']
-        }), 200
+        })
+        
+        # Set HttpOnly cookies
+        access_token_expires = current_app.config.get('JWT_ACCESS_TOKEN_EXPIRES')
+        if hasattr(access_token_expires, 'total_seconds'):
+            access_token_expires = int(access_token_expires.total_seconds())
+        else:
+            access_token_expires = access_token_expires or 3600
+            
+        response.set_cookie(
+            'access_token',
+            result['token'],
+            httponly=True,
+            secure=current_app.config.get('SECURE_COOKIES', False),
+            samesite='Lax',
+            max_age=access_token_expires,
+            path='/'
+        )
+        
+        # Issue refresh token and set as HttpOnly cookie
+        refresh_token = create_refresh_token(identity=result['user']['id'])
+        refresh_token_expires = current_app.config.get('JWT_REFRESH_TOKEN_EXPIRES')
+        if hasattr(refresh_token_expires, 'total_seconds'):
+            refresh_token_expires = int(refresh_token_expires.total_seconds())
+        else:
+            refresh_token_expires = refresh_token_expires or 7*24*3600
+            
+        response.set_cookie(
+            'refresh_token',
+            refresh_token,
+            httponly=True,
+            secure=current_app.config.get('SECURE_COOKIES', False),
+            samesite='Lax',
+            max_age=refresh_token_expires,
+            path='/'
+        )
+        
+        return response, 200
 
     except Exception as e:
         return jsonify({
@@ -192,9 +226,33 @@ def get_current_user():
 @jwt_required()
 def logout():
     """POST /api/v1/auth/logout"""
-    # In a real implementation, you might want to blacklist the token
-    # For now, we'll just return success
-    return jsonify({"success": True}), 200
+    # Create response
+    response = jsonify({"success": True})
+    
+    # Clear HttpOnly cookies
+    response.set_cookie(
+        'access_token',
+        '',
+        httponly=True,
+        secure=current_app.config.get('SECURE_COOKIES', False),
+        samesite='Lax',
+        max_age=0,
+        expires=0,
+        path='/'
+    )
+    
+    response.set_cookie(
+        'refresh_token',
+        '',
+        httponly=True,
+        secure=current_app.config.get('SECURE_COOKIES', False),
+        samesite='Lax',
+        max_age=0,
+        expires=0,
+        path='/'
+    )
+    
+    return response, 200
 
 @auth_bp.route('/refresh', methods=['POST'])
 @jwt_required(refresh=True)
@@ -205,11 +263,44 @@ def refresh_token():
         user_id = get_jwt_identity()
         new_access_token = create_access_token(identity=user_id)
         new_refresh_token = create_refresh_token(identity=user_id)
-        return jsonify({
-            "success": True,
-            "token": new_access_token,
-            "refresh_token": new_refresh_token
-        }), 200
+        
+        # Create response
+        response = jsonify({"success": True})
+        
+        # Set new HttpOnly cookies
+        access_token_expires = current_app.config.get('JWT_ACCESS_TOKEN_EXPIRES')
+        if hasattr(access_token_expires, 'total_seconds'):
+            access_token_expires = int(access_token_expires.total_seconds())
+        else:
+            access_token_expires = access_token_expires or 3600
+            
+        response.set_cookie(
+            'access_token',
+            new_access_token,
+            httponly=True,
+            secure=current_app.config.get('SECURE_COOKIES', False),
+            samesite='Lax',
+            max_age=access_token_expires,
+            path='/'
+        )
+        
+        refresh_token_expires = current_app.config.get('JWT_REFRESH_TOKEN_EXPIRES')
+        if hasattr(refresh_token_expires, 'total_seconds'):
+            refresh_token_expires = int(refresh_token_expires.total_seconds())
+        else:
+            refresh_token_expires = refresh_token_expires or 7*24*3600
+            
+        response.set_cookie(
+            'refresh_token',
+            new_refresh_token,
+            httponly=True,
+            secure=current_app.config.get('SECURE_COOKIES', False),
+            samesite='Lax',
+            max_age=refresh_token_expires,
+            path='/'
+        )
+        
+        return response, 200
     except Exception as e:
         return jsonify({"success": False, "message": str(e)}), 500
 
